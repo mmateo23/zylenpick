@@ -1,0 +1,79 @@
+<!doctype html>
+<!--
+  Browser probes adapted from ScreenTinker server/player/check.html, commit
+  19d81f8445dbdaf27bbccc543ee94fce334b710c:
+  https://github.com/screentinker/screentinker/blob/19d81f8/server/player/check.html
+
+  MIT License
+
+  Copyright (c) 2026 ScreenTinker
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+-->
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Comprobar navegador · Pickya Screen</title>
+  <style>
+    body { margin: 0; padding: 5%; background: #24110e; color: #fff7e8; font: 1.15em/1.5 Arial, sans-serif; }
+    main { max-width: 39em; margin: auto; }
+    h1 { color: #fde3ad; }
+    a { color: #fde3ad; }
+    li { padding: .2em 0; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Comprobar navegador</h1>
+    <p id="verdict">Si este mensaje permanece, el navegador no ha ejecutado la prueba.</p>
+    <ul id="checks"></ul>
+    <p><a href="/screen">Abrir Pickya Screen</a></p>
+  </main>
+  <script>
+    // Keep this page compatible with older browsers; it does not load the player.
+    (function () {
+      function has(fn) { try { return !!fn(); } catch (e) { return false; } }
+      var checks = [
+        ['Promise', has(function () { return window.Promise && Promise.resolve; })],
+        ['Peticiones web', has(function () { return window.fetch && window.AbortController; })],
+        ['Direcciones web', has(function () { return new URL('http://a/b?c=1').searchParams; })],
+        ['Set y Map', has(function () { return new Set([1]).has(1) && new Map().set(1, 2).get(1) === 2; })],
+        ['JSON', has(function () { return JSON.parse('{"a":1}').a === 1; })],
+        ['Reloj', has(function () { return window.performance && window.performance.now; })],
+        ['Cookies', has(function () { return navigator.cookieEnabled; })]
+      ];
+      var list = document.getElementById('checks');
+      var passed = true;
+      for (var i = 0; i < checks.length; i++) {
+        var entry = document.createElement('li');
+        entry.appendChild(document.createTextNode(checks[i][0] + (checks[i][1] ? ': disponible' : ': falta')));
+        list.appendChild(entry);
+        passed = passed && checks[i][1];
+      }
+      var verdict = document.getElementById('verdict');
+      verdict.replaceChild(document.createTextNode(passed
+        ? 'Comprobaciones básicas superadas. Abre el reproductor y prueba la vinculación.'
+        : 'Faltan funciones del navegador. Prueba con un reproductor HDMI con un navegador actualizado.'),
+        verdict.firstChild);
+    })();
+  </script>
+</body>
+</html>

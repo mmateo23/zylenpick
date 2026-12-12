@@ -25,27 +25,55 @@ export default async function AdminVenueEditPage({
   params,
   searchParams,
 }: AdminVenueEditPageProps) {
+  const isHoursView = searchParams?.vista === "horarios";
   const [cities, venue, previewHref] = await Promise.all([
-    searchParams?.vista === "horarios" ? Promise.resolve([]) : getAdminCities(),
+    isHoursView ? Promise.resolve([]) : getAdminCities(),
     getAdminVenueById(params.venueId),
-    searchParams?.vista === "horarios" ? Promise.resolve(null) : getAdminVenuePublicHref(params.venueId),
+    isHoursView ? Promise.resolve(null) : getAdminVenuePublicHref(params.venueId),
   ]);
 
   if (!venue) {
     notFound();
   }
 
-  if (searchParams?.vista === "horarios") {
-    return <section className="space-y-5 rounded-2xl border border-[#741314]/15 bg-[#FFF7E8] p-5 sm:p-7">
-      <Link href="/panel/locales?vista=horarios" className="inline-flex min-h-11 items-center font-semibold text-[#741314]">← Todos los horarios</Link>
-      <h1 className="text-3xl font-bold text-[#741314]">{venue.name}</h1>
-      <p className="text-sm text-[#694b3d]">Horario semanal. Uno o dos tramos por día.</p>
-      {searchParams.guardado === "1" ? <p role="status" className="rounded-xl bg-emerald-50 p-3 text-emerald-900">Horario guardado.</p> : null}
-      <form action={updateVenueOpeningHoursAction.bind(null, venue.id)} className="space-y-5">
-        <AdminOpeningHoursTable initialValue={venue.openingHours} />
-        <button className="min-h-12 rounded-full bg-[#741314] px-6 font-bold text-[#FFF7E8]">Guardar horario</button>
-      </form>
-    </section>;
+  const venuePath = `/panel/locales/${params.venueId}`;
+  const venueTasks = [
+    { label: "Ficha", href: venuePath, active: !isHoursView },
+    { label: "Horario", href: `${venuePath}?vista=horarios`, active: isHoursView },
+    { label: "Productos", href: `${venuePath}/platos`, active: false },
+    { label: "QR", href: `${venuePath}/qr`, active: false },
+  ];
+  const taskNavigation = (
+    <nav aria-label="Tareas del local" className="glass-panel flex flex-wrap gap-3 rounded-[1.8rem] border border-[color:var(--border)] p-4 shadow-[var(--soft-shadow)] sm:p-6">
+      {venueTasks.map(({ label, href, active }) => (
+        <Link
+          key={href}
+          href={href}
+          aria-current={active ? "page" : undefined}
+          className={`inline-flex min-h-11 items-center rounded-full border border-[#741314]/20 px-5 text-sm font-semibold ${active ? "bg-[#741314] text-[#FFF7E8]" : "text-[#741314]"}`}
+        >
+          {label}
+        </Link>
+      ))}
+    </nav>
+  );
+
+  if (isHoursView) {
+    return (
+      <div className="space-y-6">
+        {taskNavigation}
+        <section className="space-y-5 rounded-2xl border border-[#741314]/15 bg-[#FFF7E8] p-5 sm:p-7">
+          <Link href="/panel/locales?vista=horarios" className="inline-flex min-h-11 items-center font-semibold text-[#741314]">← Todos los horarios</Link>
+          <h1 className="text-3xl font-bold text-[#741314]">{venue.name}</h1>
+          <p className="text-sm text-[#694b3d]">Horario semanal. Uno o dos tramos por día.</p>
+          {searchParams?.guardado === "1" ? <p role="status" className="rounded-xl bg-emerald-50 p-3 text-emerald-900">Horario guardado.</p> : null}
+          <form action={updateVenueOpeningHoursAction.bind(null, venue.id)} className="space-y-5">
+            <AdminOpeningHoursTable initialValue={venue.openingHours} />
+            <button className="min-h-12 rounded-full bg-[#741314] px-6 font-bold text-[#FFF7E8]">Guardar horario</button>
+          </form>
+        </section>
+      </div>
+    );
   }
 
   const updateAction = updateVenueAction.bind(null, params.venueId);
@@ -53,34 +81,9 @@ export default async function AdminVenueEditPage({
 
   return (
     <div className="space-y-6">
+      {taskNavigation}
+      {venue.captureStatus === "pending" && <Link className="inline-flex min-h-12 items-center font-semibold underline" href={`/panel/scout/revisar/venue/${params.venueId}`}>Revisar fotos en Scout</Link>}
       <AdminVenueManageLink venueId={params.venueId} />
-      <section className="glass-panel rounded-[1.8rem] border border-[color:var(--border)] p-6 shadow-[var(--soft-shadow)]">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <p className="text-xs font-medium uppercase tracking-[0.22em] text-[color:var(--brand)]">
-              Menú del local
-            </p>
-            <h2 className="mt-3 text-2xl font-semibold text-[color:var(--foreground)]">
-              Productos y destacados
-            </h2>
-            <p className="mt-3 text-sm leading-7 text-[color:var(--muted-strong)]">
-              Accede al listado de platos de este local para crear, editar o destacar
-              productos.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap gap-3">
-            <Link href={`/panel/locales/${params.venueId}?vista=horarios`} className="inline-flex min-h-11 items-center rounded-full border border-[#741314]/20 px-5 text-sm font-semibold text-[#741314]">Horarios</Link>
-
-            <Link
-              href={`/panel/locales/${params.venueId}/platos`}
-              className="magnetic-button inline-flex min-h-11 items-center rounded-full bg-[color:var(--brand)] px-6 py-3.5 text-sm font-semibold text-white shadow-[var(--card-shadow)]"
-            >
-              Gestionar platos
-            </Link>
-          </div>
-        </div>
-      </section>
 
       <AdminVenueForm
         title="Editar local"

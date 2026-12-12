@@ -745,16 +745,21 @@ export async function toggleMenuItemAvailabilityAction(
 
   const supabase = await createAdminMutationClient();
   const publicPath = await getPublicVenuePathContextById(venueId);
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("menu_items")
     .update({
       is_available: nextAvailability,
     })
     .eq("venue_id", venueId)
-    .eq("id", menuItemId);
+    .eq("id", menuItemId)
+    .select("id")
+    .maybeSingle();
 
   if (error) {
     throw new Error(`Unable to toggle menu item availability: ${error.message}`);
+  }
+  if (!data) {
+    throw new Error("No se ha podido cambiar la disponibilidad del producto.");
   }
 
   revalidatePublicVenuePaths(publicPath);

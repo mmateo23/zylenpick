@@ -2,7 +2,6 @@
 import localFont from "next/font/local";
 
 import { AnalyticsAttribution } from "@/components/analytics/analytics-attribution";
-import { GoogleAnalyticsConsent } from "@/components/analytics/google-analytics-consent";
 import { PostHogProvider } from "@/components/analytics/posthog-provider";
 import { PostHogPageView } from "@/components/analytics/posthog-page-view";
 import { CookieConsentBanner } from "@/components/cookies/cookie-consent-banner";
@@ -126,7 +125,6 @@ export default function RootLayout({
         <PickyaloStructuredData />
         <ThemeProvider>
           <ServiceWorkerRegister />
-          <GoogleAnalyticsConsent />
           <PostHogProvider>
             <AnalyticsAttribution />
             <PostHogPageView />

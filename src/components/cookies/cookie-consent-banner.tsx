@@ -41,7 +41,9 @@ export function CookieConsentBanner() {
     setIsPanelOpen(false);
   };
 
-  if (pathname.startsWith("/explora/") || pathname.startsWith("/manage")) {
+  const isProductPanel = pathname.startsWith("/panel-comercio/") && /\/(?:screen|card)$/.test(pathname);
+  if (isProductPanel || pathname.startsWith("/card/") || pathname.startsWith("/explora/") ||
+      pathname.startsWith("/manage") || pathname === "/screen") {
     return null;
   }
 

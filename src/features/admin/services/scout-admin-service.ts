@@ -1,5 +1,7 @@
 "use server";
 
+import { scoutExtraNames } from "@/features/scout/capture-options";
+import { removeScoutMedia } from "./scout-storage-cleanup";
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 
@@ -39,17 +41,17 @@ export type ScoutUploadTicketResult =
       uploads: {
         cover: { signedUrl: string };
         thumbnail: { signedUrl: string };
+        extras: string[];
       };
     }
   | { ok: false; error: string };
 
+function entityFor(type: ScoutCaptureType) {
+  return type === "place" ? "map-places" : type === "venue" ? "venues" : "menu-items";
+}
+
 function getScoutStoragePaths(type: ScoutCaptureType, id: string) {
-  const basePath =
-    type === "place"
-      ? `map-places/${id}`
-      : type === "venue"
-        ? `venues/${id}`
-        : `menu-items/${id}`;
+  const basePath = `${entityFor(type)}/${id}`;
 
   return {
     cover: `${basePath}/cover.webp`,
@@ -70,6 +72,7 @@ function validateUploadId(value: string) {
 
 export async function prepareScoutUploadAction(
   captureType: ScoutCaptureType,
+  extraCount = 0,
 ): Promise<ScoutUploadTicketResult> {
   try {
     await requireAuthorizedAdminSession();
@@ -77,6 +80,11 @@ export async function prepareScoutUploadAction(
     const id = randomUUID();
     const type = parseCaptureType(captureType);
     const paths = getScoutStoragePaths(type, id);
+    const extras = await Promise.all(scoutExtraNames(extraCount).map(async (name) => {
+      const result = await supabase.storage.from(STORAGE_BUCKET).createSignedUploadUrl(paths.cover.replace("cover.webp", name));
+      if (!result.data || result.error) throw new Error("No se pudo preparar la subida.");
+      return result.data.signedUrl;
+    }));
     const [coverResult, thumbnailResult] = await Promise.all([
       supabase.storage.from(STORAGE_BUCKET).createSignedUploadUrl(paths.cover),
       supabase.storage.from(STORAGE_BUCKET).createSignedUploadUrl(paths.thumbnail),
@@ -91,6 +99,7 @@ export async function prepareScoutUploadAction(
       id,
       type,
       uploads: {
+        extras,
         cover: { signedUrl: coverResult.data.signedUrl },
         thumbnail: { signedUrl: thumbnailResult.data.signedUrl },
       },
@@ -108,8 +117,7 @@ export async function discardScoutUploadAction(type: ScoutCaptureType, id: strin
     await requireAuthorizedAdminSession();
     const safeId = validateUploadId(id);
     const supabase = await createAdminMutationClient();
-    const paths = getScoutStoragePaths(parseCaptureType(type), safeId);
-    await supabase.storage.from(STORAGE_BUCKET).remove([paths.cover, paths.thumbnail]);
+    await removeScoutMedia(supabase, entityFor(parseCaptureType(type)), safeId);
   } catch {
     // Cleanup is best effort and only targets the new capture paths.
   }
@@ -203,7 +211,8 @@ export async function createScoutDraftAction(
       .list(storageDirectory, { limit: 10 });
     if (listError) throw new Error("No se pudo comprobar la foto subida.");
     const uploadedNames = new Set((uploadedFiles ?? []).map((file) => file.name));
-    if (!uploadedNames.has("cover.webp") || !uploadedNames.has("thumb.webp")) {
+    const expected = ["cover.webp", "thumb.webp", ...scoutExtraNames(Number(formData.get("extraCount") ?? 0))];
+    if (!expected.every((name) => uploadedNames.has(name))) {
       throw new Error("La foto no terminó de subirse. Reinténtalo.");
     }
 
@@ -288,8 +297,7 @@ export async function createScoutDraftAction(
       };
       ({ error: insertError } = await supabase.from("map_places").insert(payload));
     } else if (captureType === "venue") {
-      const venueName = optionalText(formData, "name", 140);
-      if (!venueName) throw new Error("Escribe el nombre del local.");
+      const venueName = optionalText(formData, "name", 140) ?? "Local pendiente";
       const payload: Database["public"]["Tables"]["venues"]["Insert"] = {
         id: uploadId,
         city_id: cityId,
@@ -316,8 +324,7 @@ export async function createScoutDraftAction(
     } else {
       venueId = String(formData.get("venueId") ?? "").trim();
       if (!UUID_PATTERN.test(venueId)) throw new Error("Selecciona el local del producto.");
-      const productName = optionalText(formData, "name", 140);
-      if (!productName) throw new Error("Escribe el nombre del producto.");
+      const productName = optionalText(formData, "name", 140) ?? "Producto pendiente";
       const { data: venue, error: venueError } = await supabase
         .from("venues")
         .select("id")
@@ -349,8 +356,6 @@ export async function createScoutDraftAction(
     }
 
     if (insertError) {
-      await supabase.storage.from(STORAGE_BUCKET).remove([storagePaths.cover, storagePaths.thumbnail]);
-      uploadId = null;
       throw new Error(`No se pudo guardar el borrador: ${insertError.message}`);
     }
 
@@ -364,8 +369,7 @@ export async function createScoutDraftAction(
     return { ok: true, id, type: captureType, venueId };
   } catch (error) {
     if (uploadId && supabase) {
-      const paths = getScoutStoragePaths(captureType, uploadId);
-      await supabase.storage.from(STORAGE_BUCKET).remove([paths.cover, paths.thumbnail]);
+      await removeScoutMedia(supabase, entityFor(captureType), uploadId).catch(() => undefined);
     }
     return {
       ok: false,

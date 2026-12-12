@@ -707,6 +707,8 @@ export const getVenueDetailsBySlug = cache(async (venueSlug: string) =>
   getVenueDetails(null, venueSlug),
 );
 
+export class ShowcaseTransportError extends Error {}
+
 export async function getHomeShowcase(): Promise<{
   featuredItems: HomeShowcaseItem[];
   latestItems: HomeShowcaseItem[];
@@ -719,7 +721,7 @@ export async function getHomeShowcase(): Promise<{
   }
 
   const supabase = createSupabaseServerClient();
-  const { data, error } = await supabase
+  const { data, error, status } = await supabase
     .from("menu_items")
     .select(
       "id, name, description, price_amount, price_display_mode, price_display_text, currency, image_url, gallery_image_urls, allergens, category_name, is_featured, is_home_featured, is_pickup_month_highlight, venues!inner(id, slug, name, address, phone, latitude, longitude, logo_url, cover_url, pickup_eta_min, prices_visible, subscription_active, subscription_tier, is_active, is_published, cities!inner(slug, name))",
@@ -796,6 +798,9 @@ export async function getHomeShowcase(): Promise<{
   }
 
   if (error) {
+    if (status === 0 && error.code === "" && error.message === "TypeError: fetch failed") {
+      throw new ShowcaseTransportError(`Unable to load home showcase: ${error.message}`);
+    }
     throw new Error(`Unable to load home showcase: ${error.message}`);
   }
 

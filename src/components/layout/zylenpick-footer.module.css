@@ -7,7 +7,7 @@
   border-top: 1px solid var(--footer-line);
   font-family: var(--font-geist-sans), Arial, sans-serif;
   margin-top: 32px;
-  padding: 34px 22px max(80px, env(safe-area-inset-bottom));
+  padding-block: 34px max(80px, env(safe-area-inset-bottom));
   width: 100%;
 }
 .footer *, .footer *::before, .footer *::after { box-sizing: border-box; }
@@ -19,7 +19,7 @@
   background: linear-gradient(180deg, #5f0f1000, #310e1244);
   color-scheme: dark;
 }
-.inner { max-width: 1168px; margin: auto; display: grid; gap: 26px; }
+.inner { display: grid; gap: 26px; }
 .logo { display: inline-flex; align-items: center; min-height: 48px; }
 .logo img { width: 130px; height: auto; }
 .logoDark { display: none; }
@@ -39,8 +39,26 @@
 .bottom a { display: inline-flex; gap: 4px; align-items: center; min-height: 44px; font-size: 12px; }
 .bottom a:hover { text-decoration: underline; text-underline-offset: 4px; }
 @media (min-width: 700px) {
-  .footer { padding: 42px 36px max(64px, env(safe-area-inset-bottom)); }
+  .footer { padding-block: 42px max(64px, env(safe-area-inset-bottom)); }
   .inner { grid-template-columns: 1fr 1fr; gap: 32px 60px; }
   .footer .brand p { font-size: 32px; }
 }
 @media (prefers-reduced-motion: reduce) { .footer svg { transition: none; } }
+
+.footer.compact {
+  margin-top: 0;
+  padding-block: clamp(24px, 3vw, 42px) max(40px, env(safe-area-inset-bottom));
+  background: var(--bg-surface-strong);
+}
+.compact .brand { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.compact .inner { align-items: center; gap: 16px 48px; }
+.compact .links a { min-height: 44px; }
+.compact .bottom { padding-top: 6px; justify-content: flex-end; }
+@media (max-width: 699px) {
+  .compact .brand { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+  .compact .bottom { justify-content: flex-start; }
+}
+.compact.footer { background: #581317; color-scheme: dark; --footer-ink: #fff7e8; --footer-muted: #f1d5bc; --footer-line: #fde3ad50; }
+.compact .logoLight { display: none; }
+.compact .logoDark { display: block; }
+.compact .brand p { letter-spacing: -.015em; }

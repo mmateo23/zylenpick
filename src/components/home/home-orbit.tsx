@@ -3,17 +3,18 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowLeft, ArrowRight, Pause, Play } from "lucide-react";
+import { ArrowLeft, ArrowRight, Pause, Play } from "lucide-react";
 import { gsap } from "gsap";
 import { useGSAP } from "@gsap/react";
+import patterns from "@/components/design-system/patterns.module.css";
 import styles from "./home-orbit.module.css";
 
 gsap.registerPlugin(useGSAP);
 
 const scenes = [
-  { id: "commerce", label: "Comercios", eyebrow: "Hecho aquí. Elegido para ti.", title: "Con mucho", accent: "gusto local.", copy: "Sabores y pequeños comercios que merece la pena conocer.", action: "Explorar comercios", href: "/platos?modo=locales" },
-  { id: "discover", label: "Descubre", eyebrow: "Cambia de camino. Mira de nuevo.", title: "Lo de siempre.", accent: "Como nunca.", copy: "Rincones, historias y lugares para mirar tu ciudad con otros ojos.", action: "Salir a descubrir", href: "/mapa?explora=1" },
-  { id: "events", label: "Eventos", eyebrow: "Hay planes que se viven fuera.", title: "Hoy se sale", accent: "de lo de siempre.", copy: "Consulta la agenda local y encuentra tu próxima cita.", action: "Ver qué hay en la agenda", href: "/eventos" },
+  { id: "commerce", label: "Saborea", title: "Con mucho", accent: "gusto local.", copy: "Platos y sabores de la ciudad.", action: "Descubrir qué probar", href: "/platos" },
+  { id: "discover", label: "Explora", title: "A pie de", accent: "calle.", copy: "Historias y patrimonio en el mapa.", action: "Explorar los lugares", href: "/mapa?explora=1" },
+  { id: "events", label: "Vívelo", title: "Nos vemos", accent: "fuera.", copy: "Encuentros y actividades de la agenda.", action: "Consultar la agenda", href: "/eventos" },
 ] as const;
 
 type Props = {
@@ -78,12 +79,12 @@ export function HomeOrbit({ images, cityName, onNavigate, onSceneChange }: Props
         const angle = (index * 120 + orbit.current.angle - 90) * Math.PI / 180;
         const prominence = (1 - Math.sin(angle)) / 2;
         gsap.set(figure, {
-          x: width * (.5 + Math.cos(angle) * .43),
-          y: height * (.87 + Math.sin(angle) * .39),
+          x: width * (.5 + Math.cos(angle) * .49),
+          y: height * (.7 + Math.sin(angle) * .22),
           xPercent: -50,
           yPercent: -50,
           rotation: Math.cos(angle) * 18,
-          scale: .48 + prominence * .52,
+          scale: .36 + prominence * .64,
           zIndex: Math.round(prominence * 10),
         });
       });
@@ -116,10 +117,10 @@ export function HomeOrbit({ images, cityName, onNavigate, onSceneChange }: Props
       }
     }}
   >
-    <div className={styles.heading} data-orbit-copy key={`heading-${active}`}>
-      <p className={styles.eyebrow}>{scene.eyebrow}</p>
-      <h1>{scene.title}<br /><em>{scene.accent}</em></h1>
-      <p className={styles.description}>{scene.copy}</p>
+    <div className={styles.heading}>
+      <p className={styles.eyebrow}>La guía local de Pickyalo</p>
+      <h1 key={scene.id} data-orbit-copy>{scene.title} <em>{scene.accent}</em></h1>
+      <p className={styles.description}>Una selección de platos, tiendas, rincones y planes para descubrir tu ciudad.</p>
     </div>
 
     <div ref={stage} className={styles.stage}
@@ -135,28 +136,21 @@ export function HomeOrbit({ images, cityName, onNavigate, onSceneChange }: Props
     >
       <span className={styles.orbitLine} aria-hidden="true" />
       {scenes.map((item, index) => <Link key={item.id} href={item.href} prefetch={false} className={styles.figure} data-orbit-figure data-position={index} data-active={active === index} tabIndex={active === index ? 0 : -1} aria-hidden={active !== index} aria-label={item.action} onClick={(event) => { if (swiped.current) event.preventDefault(); else onNavigate(); }}>
-        <Image src={images[item.id]} alt="" fill sizes="(max-width: 599px) 120vw, (max-width: 999px) 85vw, 900px" priority={index === 0} draggable={false} />
+        <Image src={images[item.id]} alt="" fill sizes="(min-width: 75rem) 820px, (min-width: 48rem) 65vw, 96vw" priority={index === 0} draggable={false} />
       </Link>)}
-      <span className={styles.cityStamp} aria-hidden="true">{cityName}<br /><span>Se vive aquí.</span></span>
     </div>
 
-    <div className={styles.controls}>
-      <div className={styles.actionRow}>
-        <button type="button" className={styles.arrow} aria-label="Ambiente anterior" onClick={() => move(-1)}><ArrowLeft size={20} /></button>
-        <Link className={styles.action} href={scene.href} prefetch={false} onClick={onNavigate} data-orbit-copy>{scene.action}<ArrowRight size={18} aria-hidden="true" /></Link>
-        <button type="button" className={styles.arrow} aria-label="Ambiente siguiente" onClick={() => move(1)}><ArrowRight size={20} /></button>
-      </div>
-      <nav className={styles.choices} aria-label="Descubrir Pickyalo">
-        {scenes.map((item, index) => <Link key={item.id} href={item.href} prefetch={false} data-active={active === index} onClick={onNavigate}>
-          {item.label}<ArrowRight size={14} aria-hidden="true" />
-        </Link>)}
-        {!reduced && <button type="button" className={styles.playback} onClick={() => setPaused((value) => !value)} aria-label={paused ? "Activar giro automático" : "Pausar giro automático"}>
+    <div className={styles.actionRow}>
+      <Link className={patterns.primaryLink} href={scene.href} prefetch={false} onClick={onNavigate}>{scene.action}<ArrowRight size={18} aria-hidden="true" /></Link>
+      <div className={styles.rotation}>
+        <button type="button" className={patterns.iconButton} aria-label="Ambiente anterior" onClick={() => move(-1)}><ArrowLeft size={18} /></button>
+        <button type="button" className={patterns.iconButton} aria-label="Ambiente siguiente" onClick={() => move(1)}><ArrowRight size={18} /></button>
+        {!reduced && <button type="button" className={patterns.iconButton} onClick={() => setPaused((value) => !value)} aria-label={paused ? "Activar giro automático" : "Pausar giro automático"}>
           {paused ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}
         </button>}
-      </nav>
-      <a className={styles.below} href="#home-local-content">Más de aquí <ArrowDown size={13} aria-hidden="true" /></a>
-      <span className={styles.srOnly} aria-live={paused ? "polite" : "off"}>{scene.label}: {scene.copy}</span>
+      </div>
     </div>
+    <span className="sr-only" aria-live={paused ? "polite" : "off"}>{scene.label}: {scene.copy}</span>
   </section>;
 }
 

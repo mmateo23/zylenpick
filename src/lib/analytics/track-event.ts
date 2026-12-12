@@ -1,3 +1,4 @@
+import { canTrackAnalytics, safeCampaignLabel } from "@/lib/analytics/analytics-privacy";
 import { readAnalyticsConsent } from "@/lib/cookies/analytics-consent";
 
 export type AnalyticsParams = Record<
@@ -38,7 +39,7 @@ export function trackEvent(eventName: string, parameters: AnalyticsParams = {}) 
     return;
   }
 
-  if (isInternalTrackingPath(window.location.pathname)) {
+  if (!canTrackAnalytics(window.location)) {
     return;
   }
 
@@ -60,7 +61,7 @@ export function captureAnalyticsAttribution() {
     return;
   }
 
-  if (isInternalTrackingPath(window.location.pathname)) return;
+  if (!canTrackAnalytics(window.location) || readAnalyticsConsent() !== "accepted") return;
 
   try {
     const searchParams = new URLSearchParams(window.location.search);
@@ -85,7 +86,7 @@ export function captureAnalyticsAttribution() {
     ] as const;
 
     campaignParameters.forEach((parameter) => {
-      const value = sanitizeAttributionValue(searchParams.get(parameter));
+      const value = safeCampaignLabel(searchParams.get(parameter));
       if (value) {
         window.sessionStorage.setItem(
           ATTRIBUTION_STORAGE_KEYS[parameter],
@@ -117,45 +118,21 @@ export function getAnalyticsAttribution(): AnalyticsAttribution {
   }
 
   try {
-    return {
-      landing_path:
-        window.sessionStorage.getItem(ATTRIBUTION_STORAGE_KEYS.landing_path) ??
-        undefined,
-      utm_source:
-        window.sessionStorage.getItem(ATTRIBUTION_STORAGE_KEYS.utm_source) ??
-        window.sessionStorage.getItem("zylenpick_utm_source") ??
-        undefined,
-      utm_medium:
-        window.sessionStorage.getItem(ATTRIBUTION_STORAGE_KEYS.utm_medium) ??
-        undefined,
-      utm_campaign:
-        window.sessionStorage.getItem(ATTRIBUTION_STORAGE_KEYS.utm_campaign) ??
-        window.sessionStorage.getItem("zylenpick_utm_campaign") ??
-        undefined,
-      utm_content:
-        window.sessionStorage.getItem(ATTRIBUTION_STORAGE_KEYS.utm_content) ??
-        undefined,
-      utm_term:
-        window.sessionStorage.getItem(ATTRIBUTION_STORAGE_KEYS.utm_term) ??
-        undefined,
-      utm_id:
-        window.sessionStorage.getItem(ATTRIBUTION_STORAGE_KEYS.utm_id) ??
-        undefined,
-      referrer:
-        window.sessionStorage.getItem(ATTRIBUTION_STORAGE_KEYS.referrer) ??
-        getSafeReferrer(
-          window.sessionStorage.getItem("zylenpick_referrer") ?? "",
-        ) ??
-        undefined,
-    };
+    const attribution: AnalyticsAttribution = {};
+    for (const key of ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "utm_id"] as const) {
+      const value = safeCampaignLabel(window.sessionStorage.getItem(ATTRIBUTION_STORAGE_KEYS[key]));
+      if (value) attribution[key] = value;
+    }
+    const landing = window.sessionStorage.getItem(ATTRIBUTION_STORAGE_KEYS.landing_path);
+    if (landing && /^\/[\w/-]*$/.test(landing) && canTrackAnalytics({ pathname: landing, search: "" })) {
+      attribution.landing_path = landing;
+    }
+    const referrer = window.sessionStorage.getItem(ATTRIBUTION_STORAGE_KEYS.referrer);
+    if (referrer && /^[a-z0-9.-]{1,100}$/i.test(referrer)) attribution.referrer = referrer;
+    return attribution;
   } catch {
     return {};
   }
-}
-
-function sanitizeAttributionValue(value: string | null) {
-  const normalized = value?.trim();
-  return normalized ? normalized.slice(0, 160) : null;
 }
 
 function getSafeReferrer(value: string) {
@@ -169,15 +146,6 @@ function getSafeReferrer(value: string) {
   }
 }
 
-function isInternalTrackingPath(pathname: string) {
-  return (
-    pathname.startsWith("/demo") ||
-    pathname.startsWith("/panel") ||
-    pathname.startsWith("/manage") ||
-    pathname.startsWith("/api") ||
-    pathname.startsWith("/_next")
-  );
-}
 
 function cleanAnalyticsParams(parameters: AnalyticsParams) {
   return Object.fromEntries(

@@ -4,7 +4,8 @@ const db = vi.hoisted(() => {
   const single = vi.fn();
   const maybeSingle = vi.fn();
   const query: Record<string, ReturnType<typeof vi.fn>> = { single, maybeSingle };
-  for (const name of ["from", "update", "eq", "select"]) query[name] = vi.fn(() => query);
+  for (const name of ["from", "insert", "update", "eq", "neq", "select"]) query[name] = vi.fn(() => query);
+  query.limit = vi.fn().mockResolvedValue({ data: [], error: null });
   return { query, authorize: vi.fn(() => query) };
 });
 vi.mock("@/features/admin/services/admin-auth", () => ({
@@ -13,7 +14,8 @@ vi.mock("@/features/admin/services/admin-auth", () => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn((url: string) => { throw new Error(`REDIRECT:${url}`); }) }));
-import { updateVenueOpeningHoursAction } from "@/features/admin/services/venues-admin-service";
+import { createVenueAction, updateVenueAction, updateVenueOpeningHoursAction } from "@/features/admin/services/venues-admin-service";
+import { getVenueOpeningStatus, normalizeOpeningHours } from "@/features/venues/opening-hours";
 
 function form() {
   const data = new FormData();
@@ -23,6 +25,17 @@ function form() {
   data.set("name", "Must not overwrite venue identity");
   return data;
 }
+
+function venueForm() {
+  const data = form();
+  data.set("name", "Local de prueba");
+  data.set("slug", "local-de-prueba");
+  data.set("cityId", "city-one");
+  data.set("address", "Dirección de prueba");
+  data.set("phone", "000000000");
+  return data;
+}
+
 describe("focused hours editing", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -50,5 +63,32 @@ describe("focused hours editing", () => {
   it("does not report success when no venue was updated", async () => {
     db.query.single.mockResolvedValueOnce({ data: null, error: null });
     await expect(updateVenueOpeningHoursAction("missing", form())).rejects.toThrow("No se ha podido");
+  });
+  it("preserves an hours edit when a stale venue details form is saved", async () => {
+    const staleDetails = venueForm();
+    const newHours = form();
+    newHours.set("openingHours.mon.firstOpen", "16:00");
+    newHours.set("openingHours.mon.firstClose", "20:00");
+
+    await expect(updateVenueOpeningHoursAction("venue-one", newHours)).rejects.toThrow("guardado=1");
+    await expect(updateVenueAction("venue-one", staleDetails)).rejects.toThrow("REDIRECT:/panel/locales");
+
+    const hourChanges = db.query.update.mock.calls[0][0];
+    const detailsChanges = db.query.update.mock.calls[1][0];
+    expect(detailsChanges).toMatchObject({ name: "Local de prueba" });
+    const savedRow = { ...hourChanges, ...detailsChanges };
+    const hours = normalizeOpeningHours(savedRow.opening_hours);
+    const mondayNoonInMadrid = new Date("2026-12-07T11:00:00Z");
+    expect(hours.mon.firstOpen).toBe("16:00");
+    expect(getVenueOpeningStatus(hours, null, mondayNoonInMadrid).isOpenNow).toBe(false);
+  });
+  it("still saves the submitted schedule when creating a venue", async () => {
+    await expect(createVenueAction(venueForm())).rejects.toThrow("REDIRECT:/panel/locales");
+    const insertedVenue = db.query.insert.mock.calls[0][0];
+    expect(normalizeOpeningHours(insertedVenue.opening_hours).mon).toMatchObject({
+      isOpen: true,
+      firstOpen: "10:00",
+      firstClose: "22:00",
+    });
   });
 });

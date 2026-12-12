@@ -6,20 +6,21 @@ import { VenuesMap } from "@/components/venues-map/venues-map";
 import { getPublishedExploreMapEntries } from "@/features/explore/services/explore-service";
 import { getPublishedMapPlaces } from "@/features/map-places/services/map-places-service";
 import { getPublishedMapPlaceCategories } from "@/features/map-places/services/map-place-categories-service";
-import { getSiteMediaAssetMap } from "@/features/site-media/services/site-media-service";
-import { getCurrentWeather } from "@/features/weather/current-weather";
+import urban from "@/components/venues-map/urban-guide.module.css";
+import { readUrbanDirection } from "@/components/venues-map/urban-directions";
 import { getBaseMetadata } from "@/lib/seo";
 
 export const revalidate = 900;
 
 export const metadata: Metadata = getBaseMetadata({
   title: "Mapa de Talavera: monumentos y servicios útiles",
-  description: "Explora monumentos, parques, puntos útiles y paradas con horarios de autobús en el mapa de Talavera de Pickyalo.",
+  description: "Explora monumentos, parques y lugares de interés en el mapa de Talavera de Pickyalo.",
   path: "/mapa",
 });
 
 type MapaPageProps = {
   searchParams?: {
+    estilo?: string;
     lugar?: string;
     localizar?: string;
     explora?: string;
@@ -32,12 +33,11 @@ type MapaPageProps = {
 };
 
 export default async function MapaPage({ searchParams }: MapaPageProps) {
-  const [places, categories, siteMedia, exploreEntries, weather] = await Promise.all([
+  const direction = readUrbanDirection(searchParams?.estilo);
+  const [places, categories, exploreEntries] = await Promise.all([
     getPublishedMapPlaces(),
     getPublishedMapPlaceCategories(),
-    getSiteMediaAssetMap(),
     getPublishedExploreMapEntries(),
-    getCurrentWeather({ latitude: 39.9609, longitude: -4.8306 }),
   ]);
   const exploreByPlaceId = new Map(
     exploreEntries.map((entry) => [entry.mapPlaceId, entry]),
@@ -59,25 +59,26 @@ export default async function MapaPage({ searchParams }: MapaPageProps) {
   });
 
   return (
-    <div className="public-light-theme pickyalo-public-canvas min-h-screen">
+    <div data-direction={direction} className={`public-light-theme pickyalo-public-canvas min-h-screen ${urban.shell}`}>
       <SiteHeader />
       <VenuesMap
+        key={direction ?? "v2"}
+        direction={direction}
         accessToken={process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN ?? ""}
         venues={[]}
         places={placesWithExplore}
         categories={categories}
-        heroImageUrl={siteMedia.map_hero.imageUrl}
-        weather={weather}
+        cityGuide
         initialPlaceSlug={searchParams?.lugar}
         initialFilter={searchParams?.filtro}
         autoLocate={searchParams?.localizar === "1"}
         initialExploreOnly={searchParams?.explora === "1"}
+        discoverTransitStops={false}
         initialTransitLine={searchParams?.linea}
         initialTransitDirection={searchParams?.direccion}
         initialTransitFrom={searchParams?.desde}
         initialTransitTo={searchParams?.hasta}
         withSiteHeader
-        guidedDiscovery
       />
       <ZylenPickFooter theme="light" />
     </div>

@@ -20,6 +20,7 @@ type HomePocketMapProps = {
   cityName: string;
   items: PocketMapItem[];
   onOpen: () => void;
+  hideOpen?: boolean;
 };
 
 function ensureMapboxStylesheet() {
@@ -31,7 +32,7 @@ function ensureMapboxStylesheet() {
   document.head.append(stylesheet);
 }
 
-export function HomePocketMap({ accessToken, cityName, items, onOpen }: HomePocketMapProps) {
+export function HomePocketMap({ accessToken, cityName, items, onOpen, hideOpen }: HomePocketMapProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapboxMap | null>(null);
   const markersRef = useRef<Marker[]>([]);
@@ -131,9 +132,9 @@ export function HomePocketMap({ accessToken, cityName, items, onOpen }: HomePock
       <div className={styles.pocketPixels} aria-hidden="true" />
       {!ready ? <span className={styles.pocketLoading}>{failed || !accessToken ? "Abre el mapa para explorar" : "Cargando ciudad…"}</span> : null}
       <span className={styles.pocketPlaceLabel} aria-hidden="true">{cityName}</span>
-      <Link href="/mapa" className={styles.pocketOpen} onClick={onOpen}>
+      {!hideOpen && <Link href="/mapa" className={styles.pocketOpen} onClick={onOpen}>
         <MapPinned size={17} aria-hidden="true" /> Explorar
-      </Link>
+      </Link>}
     </div>
   );
 }

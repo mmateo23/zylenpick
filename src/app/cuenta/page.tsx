@@ -11,98 +11,107 @@ import { getNoIndexMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = getNoIndexMetadata({
   title: "Tu cuenta",
-  description: "Área privada con datos de perfil y ownership del usuario.",
+  description: "Tu perfil, tus comercios y el acceso a sus herramientas.",
 });
 
 export default async function AccountPage() {
   await requireUser();
 
-  const profile = await getCurrentProfile();
-  const ownedVenues = await getOwnedVenuesForCurrentUser();
+  const [profile, ownedVenues] = await Promise.all([
+    getCurrentProfile(),
+    getOwnedVenuesForCurrentUser(),
+  ]);
+  const isMerchant = profile?.role === "merchant";
+  const screenVenues = isMerchant
+    ? ownedVenues.filter(({ membershipRole }) => membershipRole === "owner" || membershipRole === "manager")
+    : [];
+  const [singleScreenVenue] = screenVenues.length === 1 ? screenVenues : [];
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-md flex-col bg-[#fcfaf5] px-4 py-6 text-[#24110E] sm:px-6">
-      <section className="app-shell-shadow flex flex-1 flex-col rounded-[2rem] border border-[color:var(--border)] bg-[color:var(--surface)] p-6">
+    <main className="mx-auto w-full max-w-md px-4 pb-20 pt-6 text-[color:var(--foreground)] sm:px-6">
+      <section className="app-shell-shadow rounded-[2rem] border border-[color:var(--border)] bg-[color:var(--surface)] p-5 sm:p-6">
         <div className="space-y-3">
-          <p className="text-sm font-medium text-[color:var(--brand)]">
-            Cuenta
-          </p>
-          <h1 className="text-3xl font-semibold text-[color:var(--foreground)]">
+          <h1 className="break-words text-3xl font-semibold">
             {profile?.fullName || "Tu perfil"}
           </h1>
-          <p className="text-sm leading-6 text-[color:var(--muted)]">
-            {profile?.email}
-          </p>
-        </div>
-
-        <div className="mt-6 grid grid-cols-2 gap-3">
-          <div className="rounded-[1.3rem] bg-[color:var(--surface-strong)] p-4">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[color:var(--muted)]">
-              Rol
-            </p>
-            <p className="mt-2 text-lg font-semibold text-[color:var(--foreground)]">
-              {profile?.role === "merchant" ? "Merchant" : "Cliente"}
-            </p>
-          </div>
-
-          <div className="rounded-[1.3rem] bg-[color:var(--surface-strong)] p-4">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[color:var(--muted)]">
-              Locales
-            </p>
-            <p className="mt-2 text-lg font-semibold text-[color:var(--foreground)]">
-              {ownedVenues.length}
-            </p>
-          </div>
-        </div>
-
-        <div className="mt-6 rounded-[1.5rem] border border-[color:var(--border)] bg-white p-5">
-          <p className="text-sm font-semibold text-[color:var(--foreground)]">
-            Ownership basico
-          </p>
-
-          {ownedVenues.length > 0 ? (
-            <ul className="mt-3 space-y-3">
-              {ownedVenues.map((venue) => (
-                <li
-                  key={venue.id}
-                  className="rounded-[1rem] bg-[color:var(--surface-strong)] px-4 py-3"
-                >
-                  <p className="text-sm font-semibold text-[color:var(--foreground)]">
-                    {venue.name}
-                  </p>
-                  <p className="mt-1 text-xs text-[color:var(--muted)]">
-                    {venue.membershipRole} · /{venue.slug}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-3 text-sm leading-6 text-[color:var(--muted)]">
-              Todavia no tienes ningun local asociado. En esta fase puedes crear
-              usuarios merchant y asignar ownership desde Supabase para preparar el
-              panel futuro.
-            </p>
+          {profile?.email && (
+            <p className="break-words text-sm leading-6 text-[color:var(--muted-strong)]">{profile.email}</p>
           )}
         </div>
 
         <div className="mt-6 grid grid-cols-2 gap-3">
+          <div className="rounded-[1.3rem] bg-[color:var(--surface-strong)] p-4">
+            <p className="text-sm text-[color:var(--muted-strong)]">Tipo de cuenta</p>
+            <p className="mt-1 text-lg font-semibold">
+              {profile ? (isMerchant ? "Comercio" : "Cliente") : "Sin confirmar"}
+            </p>
+          </div>
+
+          <div className="rounded-[1.3rem] bg-[color:var(--surface-strong)] p-4">
+            <p className="text-sm text-[color:var(--muted-strong)]">Comercios asociados</p>
+            <p className="mt-1 text-lg font-semibold">{ownedVenues.length}</p>
+          </div>
+        </div>
+
+        <section className="mt-6 rounded-[1.5rem] border border-[color:var(--border)] bg-[color:var(--surface-strong)] p-5" aria-labelledby="account-screen-title">
+          <h2 id="account-screen-title" className="text-lg font-semibold">Pickya Screen</h2>
+          {screenVenues.length > 0 ? (
+            <>
+              <p className="mt-2 text-sm leading-6">
+                {singleScreenVenue
+                  ? `Gestiona la pantalla de ${singleScreenVenue.name} desde el móvil.`
+                  : "Elige un comercio para gestionar su pantalla desde el móvil."}
+              </p>
+              <Link
+                href={singleScreenVenue ? `/panel-comercio/${singleScreenVenue.id}/screen` : "/panel-comercio"}
+                className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-[color:var(--cta-primary-bg)] px-4 py-2 text-sm font-semibold text-[color:var(--cta-primary-text)]"
+              >
+                {singleScreenVenue ? "Gestionar Pickya Screen" : "Abrir Mis comercios"}
+              </Link>
+            </>
+          ) : (
+            <>
+              <p className="mt-2 text-sm leading-6">
+                Tu cuenta necesita acceso como propietario o gestor de un comercio. Pide a Pickyalo que vincule esta cuenta al comercio que quieras gestionar.
+              </p>
+              <Link href="/unete#solicitud" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">
+                Contactar por mi comercio
+              </Link>
+            </>
+          )}
+        </section>
+
+        {ownedVenues.length > 0 && (
+          <section aria-labelledby="account-venues-title" className="mt-5">
+            <h2 id="account-venues-title" className="text-sm font-semibold">Tus comercios</h2>
+            <ul className="mt-2 space-y-2">
+              {ownedVenues.map(({ id, name, membershipRole }) => (
+                <li key={id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[color:var(--surface-strong)] px-3 py-2 text-sm">
+                  <span className="font-semibold">{name}</span>
+                  <span className="text-[color:var(--muted-strong)]">
+                    {{ owner: "Propietario", manager: "Gestor", editor: "Editor" }[membershipRole]}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {isMerchant && screenVenues.length <= 1 && (
+          <Link href="/panel-comercio" className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">
+            Mis comercios
+          </Link>
+        )}
+
+        <div className="mt-5 flex flex-wrap gap-3 [&>*]:flex-1">
           <Link
             href="/"
-            className="rounded-[1.1rem] bg-[color:var(--surface-strong)] px-4 py-3 text-center text-sm font-semibold text-[color:var(--foreground)]"
+            className="rounded-[1.1rem] border border-[color:var(--border)] bg-[color:var(--surface-strong)] px-4 py-3 text-center text-sm font-semibold"
           >
-            Volver al feed
+            Volver a Pickyalo
           </Link>
           <SignOutButton />
         </div>
-
-        {profile?.role === "merchant" ? (
-          <Link
-            href="/panel-comercio"
-            className="mt-4 rounded-[1.1rem] border border-[color:var(--border)] px-4 py-3 text-center text-sm font-semibold text-[color:var(--foreground)]"
-          >
-            Ir al espacio merchant
-          </Link>
-        ) : null}
       </section>
     </main>
   );

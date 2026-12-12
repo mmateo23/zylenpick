@@ -6,8 +6,7 @@ import { madridToday, type HomeResult } from "@/components/home/home-discovery-m
 import { getCities } from "@/features/cities/services/cities-service";
 import { getSiteDesignConfig } from "@/features/design/services/site-design-service";
 import { getHomeCampaignImage, isHomeCampaignActive } from "@/features/design/site-design-config";
-import { matchesIntent } from "@/features/discovery/discovery-filters";
-import { getUpcomingEvents } from "@/features/events/events";
+import { getUpcomingEvents, publicEvents } from "@/features/events/events";
 import { getPublishedExploreMapEntries } from "@/features/explore/services/explore-service";
 import { getMapPlaceCategory } from "@/features/map-places/categories";
 import { getPublishedMapPlaceCategories } from "@/features/map-places/services/map-place-categories-service";
@@ -59,9 +58,8 @@ export default async function HomePage({ searchParams = {} }: { searchParams?: R
     cta: "Ver el local", price: getPricePresentation({ ...item, pricesVisible: item.venue.pricesVisible }).label,
     latitude: item.venue.latitude ?? undefined, longitude: item.venue.longitude ?? undefined,
   }));
-  // Keep venues without photographed products reachable through their existing ficha.
-  resolved(venueRead, []).filter((venue) => matchesIntent(venue.discoveryCategory, "food")
-    && !products.some((item) => item.venue.id === venue.id)).forEach((venue) => results.push({
+  // Pickya uses the city’s venue catalogue independently of its dishes.
+  resolved(venueRead, []).forEach((venue) => results.push({
     id: `venue-${venue.id}`, path: "comer", kind: "venue", title: venue.name,
     subtitle: venue.address ?? city?.name ?? "", category: venue.discoveryCategory ?? "", categoryLabel: venue.discoveryCategory ?? "",
     image: venue.coverUrl, href: `/zonas/${city!.slug}/venues/${venue.slug}`, cta: "Ver qué ofrece",
@@ -69,8 +67,17 @@ export default async function HomePage({ searchParams = {} }: { searchParams?: R
   }));
   const categories = resolved(categoryRead, []);
   const explore = resolved(exploreRead, []);
-  resolved(placeRead, []).filter((place) => place.city.slug === city?.slug
-    && (place.planRole === "discover" || ["park", "viewpoint"].includes(place.category))).forEach((place) => {
+  const cityPlaces = resolved(placeRead, []).filter((place) => place.city.slug === city?.slug);
+  const mapSpots = cityPlaces.map((place) => ({
+    id: place.id,
+    title: place.name,
+    category: getMapPlaceCategory(place.category, categories).label,
+    href: `/mapa?lugar=${encodeURIComponent(place.slug)}`,
+    latitude: place.latitude,
+    longitude: place.longitude,
+  }));
+  cityPlaces.filter((place) => place.planRole === "discover" || ["park", "viewpoint"].includes(place.category)
+    || explore.some((entry) => entry.mapPlaceId === place.id)).forEach((place) => {
     const point = explore.find((entry) => entry.mapPlaceId === place.id);
     const label = getMapPlaceCategory(place.category, categories).label;
     const workshop = /taller|workshop/i.test(`${place.category} ${label}`);
@@ -104,6 +111,10 @@ export default async function HomePage({ searchParams = {} }: { searchParams?: R
     href: campaign.href || "/mapa", cta: campaign.ctaLabel || "Descubrir",
   });
   const today = madridToday();
+  const archive = !upcomingEvents.length
+    ? publicEvents.filter((event) => event.city.slug === city?.slug && event.endsOn < today)
+      .sort((first, second) => second.endsOn.localeCompare(first.endsOn))[0]
+    : undefined;
   const cityName = city?.name ?? "Tu localidad";
   const siteMedia = resolved(siteMediaRead, null);
   return <>
@@ -113,6 +124,13 @@ export default async function HomePage({ searchParams = {} }: { searchParams?: R
       citySlug={city?.slug ?? ""} cityName={cityName}
       items={results} today={today}
       mapboxAccessToken={process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN ?? ""}
+      mapSpots={mapSpots}
+      streetImage={city?.slug === "talavera-de-la-reina" ? siteMedia?.home_map_feature.imageUrl : undefined}
+      archive={archive && {
+        id: `archive-${archive.slug}`, path: "eventos", kind: "event", title: archive.shortTitle,
+        subtitle: archive.locationLabel, startsOn: archive.startsOn, category: "", categoryLabel: "",
+        image: archive.homeImageUrl ?? archive.imageUrl ?? null, href: "/eventos", cta: "Consultar la agenda",
+      }}
       entryImages={{
         commerce: siteMedia?.home_entry_commerce.imageUrl ?? "/home/assets/asset_bocadillo_calamares_transparent.png",
         discover: siteMedia?.home_entry_discover.imageUrl ?? "/home/zonas/talavera-elements/talavera_torre_transparent.png",

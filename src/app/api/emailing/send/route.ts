@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 
+import { getAdminSessionState } from "@/features/admin/services/admin-auth";
+
 import {
   buildEmailingHtml,
   type EmailingDocument,
@@ -12,6 +14,14 @@ type Payload = {
 };
 
 export async function POST(request: Request) {
+  const session = await getAdminSessionState();
+  if (!session.user || !session.authorized) {
+    return NextResponse.json(
+      { message: "Acceso administrativo requerido." },
+      { status: session.user ? 403 : 401 },
+    );
+  }
+
   const resendApiKey = process.env.RESEND_API_KEY;
   const fromEmail =
     process.env.EMAILING_FROM_EMAIL ??

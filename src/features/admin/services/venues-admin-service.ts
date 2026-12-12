@@ -91,9 +91,7 @@ export type AdminCityOption = {
   name: string;
 };
 
-type NormalizedVenueFormValues = Omit<AdminVenueFormValues, "id" | "openingHours"> & {
-  openingHours: OpeningHoursValue;
-};
+type NormalizedVenueFormValues = Omit<AdminVenueFormValues, "id" | "openingHours">;
 
 const STORAGE_BUCKET = "pickyalo-media";
 
@@ -148,7 +146,6 @@ function normalizeVenueFormValues(
         | "oro"
         | "titanio") || "basic",
     sortOrder: String(formData.get("sortOrder") ?? "").trim(),
-    openingHours: buildOpeningHoursFromFormData(formData),
   };
 }
 
@@ -596,7 +593,7 @@ export async function createVenueAction(formData: FormData) {
     map_marker_logo_url: values.mapMarkerLogoUrl || null,
     subscription_tier: values.subscriptionTier,
     sort_order: values.sortOrder ? Number(values.sortOrder) : null,
-    opening_hours: values.openingHours,
+    opening_hours: buildOpeningHoursFromFormData(formData),
     capture_status: "complete",
   };
   let { data, error } = await supabase
@@ -711,7 +708,6 @@ export async function updateVenueAction(venueId: string, formData: FormData) {
     map_marker_logo_url: values.mapMarkerLogoUrl || null,
     subscription_tier: values.subscriptionTier,
     sort_order: values.sortOrder ? Number(values.sortOrder) : null,
-    opening_hours: values.openingHours,
     capture_status: "complete",
   };
   let { error } = await supabase

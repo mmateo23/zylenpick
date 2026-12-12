@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import { Check } from "lucide-react";
+import { ArrowDown } from "lucide-react";
 
 import { JoinForm } from "@/components/join/join-form";
 import { SiteShell } from "@/components/layout/site-shell";
@@ -10,8 +10,8 @@ import { getBaseMetadata } from "@/lib/seo";
 import styles from "./unete.module.css";
 
 export const metadata: Metadata = getBaseMetadata({
-  title: "Únete a Pickyalo",
-  description: "Cuéntanos qué negocio local tienes y hablamos contigo para incorporarlo a Pickyalo.",
+  title: "Para comercios locales",
+  description: "Solicita una ficha pública para tu comercio. Muestra tus productos, horarios y ubicación, y compártela con un QR.",
   path: "/unete",
 });
 
@@ -23,28 +23,25 @@ export default async function JoinPage() {
       <div className={styles.main}>
         <section className={styles.intro} aria-labelledby="join-title">
           <div className={styles.copy}>
-            <p className={styles.eyebrow}>NEGOCIOS CON ALGO PROPIO</p>
-            <h1 id="join-title">Lo haces aquí.<br /><em>Queremos conocerlo.</em></h1>
-            <p className={styles.lead}>Pickyalo reúne lugares, productos y proyectos locales que merece la pena descubrir. Si tienes uno, cuéntanos lo esencial.</p>
-            <ul>
-              <li><Check size={17} aria-hidden="true" /> Un formulario breve</li>
-              <li><Check size={17} aria-hidden="true" /> Hablamos contigo personalmente</li>
-              <li><Check size={17} aria-hidden="true" /> Tú decides qué información publicar</li>
-            </ul>
+            <p className={styles.eyebrow}>Comercio local</p>
+            <h1 id="join-title">Tu comercio,<br /><em>fácil de encontrar.</em></h1>
+            <p className={styles.lead}>Una ficha pública para mostrar tus productos, horarios y ubicación, y un código QR para compartirla con tus clientes.</p>
+            <a className={styles.cta} href="#solicitud">
+              <span>Quiero que mi comercio aparezca en Pickyalo</span>
+              <ArrowDown size={18} aria-hidden="true" />
+            </a>
           </div>
           <figure className={styles.image}>
-            <Image src={siteMedia.join_hero.imageUrl} alt="Comercio local seleccionado por Pickyalo" fill sizes="(max-width: 799px) 92vw, 46vw" priority />
-            <figcaption>Comercio local · Talavera y comarca</figcaption>
+            <Image src={siteMedia.join_hero.imageUrl} alt="" fill sizes="(max-width: 799px) 92vw, 46vw" priority />
           </figure>
         </section>
 
-        <section className={styles.formSection} aria-label="Formulario para unirse a Pickyalo">
-          <JoinForm />
+        <section id="solicitud" tabIndex={-1} className={styles.formSection} aria-label="Solicitud para aparecer en Pickyalo">
           <aside>
-            <p className={styles.eyebrow}>QUÉ PASA DESPUÉS</p>
-            <h2>Primero hablamos.<br />Luego damos forma a tu ficha.</h2>
-            <p>Revisamos tu negocio, acordamos qué mostrar y te pedimos únicamente la información que falte. Sin procesos largos.</p>
+            <h2>Antes de publicar</h2>
+            <p>Revisaremos tu solicitud y nos pondremos en contacto contigo. Confirmaremos contigo el contenido de la ficha antes de publicarla.</p>
           </aside>
+          <div className={styles.form}><JoinForm /></div>
         </section>
       </div>
     </SiteShell>

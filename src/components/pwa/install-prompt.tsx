@@ -49,6 +49,7 @@ function isIOSDevice() {
 
 export function InstallPrompt() {
   const pathname = usePathname();
+  const isScreenPlayer = pathname === "/screen";
   const [installPrompt, setInstallPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
   const [showIOSInstructions, setShowIOSInstructions] = useState(false);
@@ -60,6 +61,7 @@ export function InstallPrompt() {
   const dismissed = useRef(false);
 
   useEffect(() => {
+    if (isScreenPlayer) return;
     const forcePrompt = new URLSearchParams(window.location.search).has(
       "pwa_prompt",
     );
@@ -114,7 +116,7 @@ export function InstallPrompt() {
       );
       window.removeEventListener("appinstalled", handleAppInstalled);
     };
-  }, []);
+  }, [isScreenPlayer]);
 
   const dismiss = () => {
     rememberDismissal();
@@ -150,6 +152,7 @@ export function InstallPrompt() {
     !isVisible ||
     pathname.startsWith("/panel") ||
     pathname.startsWith("/manage") ||
+    isScreenPlayer ||
     pathname.startsWith("/explora/") ||
     pathname.startsWith("/q/")
   ) {

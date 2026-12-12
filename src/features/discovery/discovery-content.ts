@@ -32,16 +32,18 @@ export function discoverySources(entries: PublicExploreMapEntry[], venues: Disco
 }
 
 export function resolveDiscoveryShots(config: DiscoveryConfig, sources: DiscoverySource[], now = new Date()): DiscoveryShot[] {
+  // Keep the source in the editor while the pilot excludes transit from public discovery.
+  const pilotSources = sources.filter((source) => source.id !== busDiscoverySource.id);
   const editorial = [
-    ...sources.filter(source => source.id.startsWith("utility:") && source.imageUrl),
-    ...sources.filter(source => source.id.startsWith("explore:") && source.imageUrl),
+    ...pilotSources.filter(source => source.id.startsWith("utility:") && source.imageUrl),
+    ...pilotSources.filter(source => source.id.startsWith("explore:") && source.imageUrl),
   ];
   const used = new Set<string>();
   return SHOT_IDS.flatMap((slot) => {
     const selected = config.shots[slot];
     if (selected?.enabled === false) return [];
     const scheduled = selected && isShotScheduled(selected, now);
-    const chosen = scheduled ? sources.find(source => source.id === selected.source) : undefined;
+    const chosen = scheduled ? pilotSources.find(source => source.id === selected.source) : undefined;
     const source = chosen ?? editorial.find(source => !used.has(source.id));
     if (!source || (!source.imageUrl && !selected?.mediaUrl)) return [];
     used.add(source.id);

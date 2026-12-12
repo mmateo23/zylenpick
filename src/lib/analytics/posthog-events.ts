@@ -1,5 +1,6 @@
 "use client";
 
+import { canTrackAnalytics } from "@/lib/analytics/analytics-privacy";
 import posthog, { type Properties } from "posthog-js";
 
 import {
@@ -161,7 +162,7 @@ export function capturePickyaloEvent(
     return;
   }
 
-  if (isInternalTrackingPath(window.location.pathname)) {
+  if (!canTrackAnalytics(window.location)) {
     return;
   }
 
@@ -195,7 +196,9 @@ export function capturePickyaloEvent(
       return;
     }
 
+    const originalLocation = window.location.href;
     window.setTimeout(() => {
+      if (window.location.href !== originalLocation) return;
       capturePickyaloEvent(eventName, eventProperties, {
         retryCount: retryCount + 1,
       });
@@ -295,15 +298,6 @@ export function capturePedidoConfirmado(
   });
 }
 
-function isInternalTrackingPath(pathname: string) {
-  return (
-    pathname.startsWith("/demo") ||
-    pathname.startsWith("/panel") ||
-    pathname.startsWith("/manage") ||
-    pathname.startsWith("/api") ||
-    pathname.startsWith("/_next")
-  );
-}
 
 function cleanPostHogProperties(properties: PickyaloPostHogEventProperties) {
   return Object.fromEntries(

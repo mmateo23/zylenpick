@@ -566,19 +566,16 @@ export function AdminVenueForm({
         </AdminFormDisclosure>
 
         </>}
-        {values.id ? Object.entries(values.openingHours).map(([day, hours]) =>
-          Object.entries(hours).map(([field, value]) => <input key={`${day}.${field}`} type="hidden" name={`openingHours.${day}.${field}`} value={typeof value === "boolean" ? (value ? "on" : "") : value} />)
-        ) : <>
-        <AdminFormDisclosure
-          eyebrow="Disponibilidad"
-          title="Horario semanal"
-          description="Activa únicamente los días de apertura y completa uno o dos tramos."
-          defaultOpen={Object.values(values.openingHours).some((day) => day.isOpen)}
-        >
-          <AdminOpeningHoursTable initialValue={values.openingHours} />
-        </AdminFormDisclosure>
-
-        </>}
+        {!values.id ? (
+          <AdminFormDisclosure
+            eyebrow="Disponibilidad"
+            title="Horario semanal"
+            description="Activa únicamente los días de apertura y completa uno o dos tramos."
+            defaultOpen={Object.values(values.openingHours).some((day) => day.isOpen)}
+          >
+            <AdminOpeningHoursTable initialValue={values.openingHours} />
+          </AdminFormDisclosure>
+        ) : null}
 
         <div className="sticky bottom-3 z-30 flex flex-wrap gap-3 rounded-2xl border border-[#741314]/12 bg-[#FFF7E8]/95 p-2 shadow-[0_16px_40px_rgba(56,25,50,0.12)] backdrop-blur-md">
           <button

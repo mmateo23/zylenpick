@@ -30,9 +30,9 @@ export default async function AdminScoutPage({ searchParams }: AdminScoutPagePro
     <section className="space-y-6">
       <header className="mx-auto max-w-2xl">
         <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#741314]/58">Pickyalo Scout</p>
-        <h1 className="mt-3 text-3xl font-semibold text-[#381932]">Captura lo que encuentres.</h1>
+        <h1 className="mt-3 text-3xl font-semibold text-[#381932]">Cuaderno de campo</h1>
         <p className="mt-3 max-w-xl text-sm leading-7 text-[#381932]/62">
-          Captura un punto, un local o un producto. Siempre quedará pendiente hasta que revises su ficha.
+          Haz una foto y guarda el borrador. Puedes completar la ficha al volver.
         </p>
       </header>
 

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { AdminMenuItemForm } from "@/components/admin/admin-menu-item-form";
@@ -43,6 +44,7 @@ export default async function AdminMenuItemEditPage({
 
   return (
     <div className="space-y-6">
+      {menuItem.captureStatus === "pending" && <Link className="inline-flex min-h-12 items-center font-semibold underline" href={`/panel/scout/revisar/product/${params.menuItemId}`}>Revisar fotos en Scout</Link>}
       <AdminMenuItemForm
         title="Editar plato"
         description="Actualiza nombre, precio, visibilidad y destacado del plato desde el panel."

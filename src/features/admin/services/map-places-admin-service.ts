@@ -485,12 +485,12 @@ export async function getAdminMapPlacesSummary(): Promise<AdminMapPlacesSummary>
   };
 }
 
-export async function getAdminMapPlaceById(id: string): Promise<AdminMapPlaceFormValues | null> {
+export async function getAdminMapPlaceById(id: string): Promise<(AdminMapPlaceFormValues & { captureMethod: string }) | null> {
   const supabase = await createAdminReadClient();
   const { data, error } = await supabase
     .from("map_places")
     .select(
-      "id, city_id, parent_place_id, slug, name, description, category, geometry_type, geometry, latitude, longitude, location_accuracy_m, amenities, is_accessible, cover_image_url, story, opening_hours_note, accessibility_note, source_label, source_url, plan_role, is_plan_candidate, source, source_note, status, is_active, sort_order, access_type",
+      "id, city_id, parent_place_id, slug, name, description, category, geometry_type, geometry, latitude, longitude, location_accuracy_m, amenities, is_accessible, cover_image_url, story, opening_hours_note, accessibility_note, source_label, source_url, plan_role, is_plan_candidate, source, source_note, status, is_active, sort_order, access_type, capture_method",
     )
     .eq("id", id)
     .maybeSingle();
@@ -503,6 +503,7 @@ export async function getAdminMapPlaceById(id: string): Promise<AdminMapPlaceFor
   return {
     id: data.id,
     cityId: data.city_id,
+    captureMethod: data.capture_method,
     parentPlaceId: data.parent_place_id ?? "",
     slug: data.slug ?? "",
     name: data.name ?? "",

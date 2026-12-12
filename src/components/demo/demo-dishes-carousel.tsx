@@ -13,14 +13,14 @@ import {
   ArrowRight,
   ArrowUp,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   ChevronUp,
   Clock3,
-  Info,
+  Expand,
   LocateFixed,
   MapPin,
   MapPinned,
-  Phone,
   Search,
   Send,
   Volume2,
@@ -31,12 +31,13 @@ import {
 import { SiteHeader } from "@/components/layout/site-header";
 import { ZylenPickFooter } from "@/components/layout/zylenpick-footer";
 import { ManualLocationPicker } from "@/components/location/manual-location-picker";
-import { ProductPriceBadge } from "@/components/pricing/product-price-badge";
 import { DiscoveryVenueCard } from "@/components/venues/discovery-venue-card";
 import type { DiscoveryVenue, DiscoveryShot } from "@/features/discovery/discovery-content";
 import { matchesIntent, productCategory, discoveryDistance, getDiscoveryJourney, type DiscoveryIntent } from "@/features/discovery/discovery-filters";
 import { resolveVenueCategory } from "@/features/venues/venue-meta";
 import explorerStyles from "./discovery-explorer.module.css";
+import postStyles from "./dish-post.module.css";
+import { menuItemAllergenOptions } from "@/features/venues/allergens";
 import type { SiteChip } from "@/features/chips/types";
 import {
   curationOptions,
@@ -264,36 +265,6 @@ function getVenueHref(item: HomeShowcaseItem) {
   return `/zonas/${item.venue.citySlug}/venues/${item.venue.slug}`;
 }
 
-function getVenueDistanceLabel(
-  item: HomeShowcaseItem,
-  userLocation: UserLocation | null,
-) {
-  const venueCoordinates = resolveVenueCoordinates({
-    slug: item.venue.slug,
-    latitude: item.venue.latitude,
-    longitude: item.venue.longitude,
-  });
-
-  if (!userLocation || !venueCoordinates) {
-    return item.venue.cityName;
-  }
-
-  const distanceKm = getDistanceInKm(
-    userLocation.latitude,
-    userLocation.longitude,
-    venueCoordinates.latitude,
-    venueCoordinates.longitude,
-  );
-
-  if (distanceKm < 1) {
-    return `${Math.max(Math.round(distanceKm * 1000), 1)} m`;
-  }
-
-  return `${distanceKm.toLocaleString("es-ES", {
-    maximumFractionDigits: 1,
-  })} km`;
-}
-
 function getVenueDistanceInKm(
   item: HomeShowcaseItem,
   userLocation: UserLocation | null,
@@ -318,10 +289,6 @@ function getVenueDistanceInKm(
     venueCoordinates.latitude,
     venueCoordinates.longitude,
   );
-}
-
-function getShortDescription(item: HomeShowcaseItem) {
-  return item.description?.trim() || "Plato real de un local cercano.";
 }
 
 function getVenueAvatarLabel(item: HomeShowcaseItem) {
@@ -363,39 +330,6 @@ function getWrappedIndex(itemsLength: number, index: number) {
   }
 
   return (index + itemsLength) % itemsLength;
-}
-
-function getContextualNavigationIndex(
-  items: HomeShowcaseItem[],
-  currentIndex: number,
-  direction: -1 | 1,
-) {
-  const currentItem = items[currentIndex];
-
-  if (!currentItem) {
-    return currentIndex;
-  }
-
-  const sameVenueIndexes = items.reduce<number[]>((indexes, item, index) => {
-    if (item.venue.slug === currentItem.venue.slug) {
-      indexes.push(index);
-    }
-
-    return indexes;
-  }, []);
-
-  const currentVenuePosition = sameVenueIndexes.indexOf(currentIndex);
-
-  if (currentVenuePosition < 0 || sameVenueIndexes.length <= 1) {
-    return currentIndex;
-  }
-
-  const nextVenuePosition = getWrappedIndex(
-    sameVenueIndexes.length,
-    currentVenuePosition + direction,
-  );
-
-  return sameVenueIndexes[nextVenuePosition] ?? currentIndex;
 }
 
 function shuffleItems(items: HomeShowcaseItem[]) {
@@ -783,13 +717,15 @@ export function DemoDishesCarousel({
   const shotTouchStartRef = useRef<{ x: number; y: number } | null>(null);
   const shotWheelTimestampRef = useRef(0);
   const lastTrackedShotRef = useRef<string | null>(null);
-  const dishWheelTimestampRef = useRef(0);
+  const postDialogRef = useRef<HTMLDialogElement>(null);
+  const postWheelTimeRef = useRef(0);
+  const postTriggerRef = useRef<HTMLButtonElement | null>(null);
   const dishNavigationCountRef = useRef(0);
   const injectedShotCountRef = useRef(0);
   const mobileOverlayTouchStartRef = useRef<{ x: number; y: number } | null>(
     null,
   );
-  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const [activeItemId, setActiveItemId] = useState<string | null>(null);
   const [selectedCitySlug, setSelectedCitySlug] = useState<string | null>(null);
   const curationFilter: CurationFilter = curationOptions.find(
     (option) => option.id === searchParams.get("filter"),
@@ -828,9 +764,7 @@ export function DemoDishesCarousel({
   const [isSearchExpanded, setIsSearchExpanded] = useState(false);
   const [isPostImageFullscreen, setIsPostImageFullscreen] = useState(false);
   const [activePostImageIndex, setActivePostImageIndex] = useState(0);
-  const [showDishSwipeHint, setShowDishSwipeHint] = useState(false);
   const [isManualLocationOpen, setIsManualLocationOpen] = useState(false);
-  const dishSwipeHintShownForOpenRef = useRef(false);
   const [postFeedback, setPostFeedback] = useState<string | null>(null);
   const [activeShotId, setActiveShotId] = useState<PromoTileId | null>(null);
   const [activeShotOrigin, setActiveShotOrigin] = useState<"feed" | "interstitial" | null>(null);
@@ -838,7 +772,6 @@ export function DemoDishesCarousel({
   const [shotFeedback, setShotFeedback] = useState<string | null>(null);
   const [shotDirection, setShotDirection] = useState<-1 | 1>(1);
   const [showShotSwipeHint, setShowShotSwipeHint] = useState(false);
-  const [overlayDirection, setOverlayDirection] = useState<-1 | 1>(1);
   const {
     location: userLocation,
     isLocating,
@@ -1007,25 +940,40 @@ export function DemoDishesCarousel({
       source: activeShotOrigin,
     });
   }, [activeShot, activeShotId, activeShotOrigin]);
-  const activeItem = useMemo(
-    () => (activeIndex === null ? null : filteredItems[activeIndex] ?? null),
-    [activeIndex, filteredItems],
-  );
+  const activeItem = cityScopedItems.find((item) => item.id === activeItemId) ?? null;
   const activeVenueItems = useMemo(
-    () =>
-      activeItem
-        ? filteredItems.filter((item) => item.venue.slug === activeItem.venue.slug)
-        : [],
-    [activeItem, filteredItems],
+    () => activeItem ? cityScopedItems.filter((item) => item.venue.id === activeItem.venue.id) : [],
+    [activeItem, cityScopedItems],
   );
-  const activeVenuePosition = useMemo(
-    () =>
-      activeItem
-        ? activeVenueItems.findIndex((item) => item.id === activeItem.id)
-        : -1,
-    [activeItem, activeVenueItems],
-  );
-  const hasActiveVenueNavigation = activeVenueItems.length > 1;
+  const relatedItems = activeVenueItems.filter((item) => item.id !== activeItemId && item.imageUrl).slice(0, 3);
+  const postAllergens = menuItemAllergenOptions.filter(({ value }) => activeItem?.allergens.includes(value))
+    .map(({ label }) => label).join(", ");
+  const postPrice = activeItem && getPricePresentation({
+    ...activeItem,
+    pricesVisible: activeItem.venue.pricesVisible,
+  });
+  const publishedPostPrice = postPrice && postPrice.mode !== "hidden" ? postPrice.label : null;
+  const postDescription = activeItem?.description?.trim().split(/(?<=[.!?])\s+/, 1)[0];
+  const isPostOpen = Boolean(activeItem);
+  const isPostVisible = isPostOpen && !activeShot;
+
+  function openPost(item: HomeShowcaseItem, trigger?: HTMLButtonElement) {
+    if (trigger) postTriggerRef.current = trigger;
+    setActiveItemId(item.id);
+    setActivePostImageIndex(0);
+    setIsPostImageFullscreen(false);
+    setPostFeedback(null);
+  }
+
+  const closePost = useCallback(() => {
+    setActiveItemId(null);
+    setIsPostImageFullscreen(false);
+    requestAnimationFrame(() => {
+      postTriggerRef.current?.focus({ preventScroll: true });
+      postTriggerRef.current = null;
+    });
+  }, []);
+
   const isLightTheme = !themeReady || resolvedTheme !== "dark";
   const filterChipClass = (active: boolean) => `relative inline-flex min-h-10 items-center justify-center rounded-full border px-2.5 py-1 text-[10px] font-bold tracking-[0.025em] transition after:absolute after:-inset-y-1 after:inset-x-0 after:content-[''] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${isLightTheme ? "focus-visible:outline-[#741314]" : "focus-visible:outline-[#FDE3AD]"} ${
     active
@@ -1071,9 +1019,7 @@ export function DemoDishesCarousel({
     }
 
     openedPostParamRef.current = requestedPostId;
-    setOverlayDirection(1);
-    setActiveIndex(targetIndex);
-    setPostFeedback(null);
+    openPost(filteredItems[targetIndex]);
   }, [filteredItems, searchParams]);
 
   useEffect(() => {
@@ -1172,13 +1118,17 @@ export function DemoDishesCarousel({
         });
         setPostFeedback("Compartido");
         return;
-      } catch {
-        return;
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") return;
       }
     }
 
-    await navigator.clipboard?.writeText(`${shareText}\n${href}`);
-    setPostFeedback("Enlace copiado");
+    try {
+      await navigator.clipboard.writeText(href);
+      setPostFeedback("Enlace copiado");
+    } catch {
+      setPostFeedback("No se ha podido copiar el enlace.");
+    }
   };
 
   const handleShareShot = async () => {
@@ -1218,14 +1168,10 @@ export function DemoDishesCarousel({
 
   const navigateDish = useCallback(
     (direction: -1 | 1) => {
-      if (filteredItems.length === 0 || activeIndex === null) return;
+      if (activeVenueItems.length <= 1) return;
 
-      setOverlayDirection(direction);
-      setPostFeedback(null);
-      setShowDishSwipeHint(false);
-      setActiveIndex(
-        getContextualNavigationIndex(filteredItems, activeIndex, direction),
-      );
+      const position = activeVenueItems.findIndex((item) => item.id === activeItemId);
+      openPost(activeVenueItems[getWrappedIndex(activeVenueItems.length, position + direction)]);
 
       if (direction < 0) return;
 
@@ -1246,7 +1192,7 @@ export function DemoDishesCarousel({
       setShowShotSwipeHint(true);
       setActiveShotId(nextShotId);
     },
-    [activeIndex, filteredItems, shotIds],
+    [activeItemId, activeVenueItems, shotIds],
   );
   const activePostImages = useMemo(() => {
     if (!activeItem) return [];
@@ -1262,55 +1208,27 @@ export function DemoDishesCarousel({
   const activePostImage =
     activePostImages[activePostImageIndex] ?? activePostImages[0] ?? null;
 
-  useEffect(() => {
-    setActivePostImageIndex(0);
-    setIsPostImageFullscreen(false);
-  }, [activeItem?.id]);
-
-  const handleMobileOverlayTouchEnd = (
-    event: React.TouchEvent<HTMLElement>,
-  ) => {
-    setShowDishSwipeHint(false);
-
-    if (filteredItems.length === 0 || activeIndex === null) {
-      mobileOverlayTouchStartRef.current = null;
-      return;
-    }
-
-    const start = mobileOverlayTouchStartRef.current;
-    const endX = event.changedTouches[0]?.clientX ?? null;
-    const endY = event.changedTouches[0]?.clientY ?? null;
-
-    mobileOverlayTouchStartRef.current = null;
-
-    if (!start || endX === null || endY === null) {
-      return;
-    }
-
-    const deltaX = endX - start.x;
-    const deltaY = endY - start.y;
-
-    if (Math.abs(deltaX) < 58 || Math.abs(deltaX) <= Math.abs(deltaY) * 1.2) {
-      return;
-    }
-
-    navigateDish(deltaX < 0 ? 1 : -1);
+  const movePostImage = (direction: -1 | 1) => {
+    setActivePostImageIndex((index) => getWrappedIndex(activePostImages.length, index + direction));
   };
 
-  const handleDishWheel = (event: React.WheelEvent<HTMLDivElement>) => {
-    if (
-      Math.abs(event.deltaY) < 36 ||
-      activeShot ||
-      isPostImageFullscreen
-    ) {
-      return;
+  const handleMobileOverlayTouchEnd = (event: React.TouchEvent<HTMLElement>) => {
+    const start = mobileOverlayTouchStartRef.current;
+    const end = event.changedTouches[0];
+    mobileOverlayTouchStartRef.current = null;
+    if (!start || !end) return;
+
+    const deltaX = end.clientX - start.x;
+    const deltaY = end.clientY - start.y;
+    if (Math.abs(deltaX) < 58 || Math.abs(deltaX) <= Math.abs(deltaY) * 1.2) return;
+
+    const direction = deltaX < 0 ? 1 : -1;
+    const target = event.target;
+    if (target instanceof Element && target.closest("[data-post-gallery]") && activePostImages.length > 1) {
+      movePostImage(direction);
+    } else if (!isPostImageFullscreen) {
+      navigateDish(direction);
     }
-
-    const now = Date.now();
-    if (now - dishWheelTimestampRef.current < 650) return;
-
-    dishWheelTimestampRef.current = now;
-    navigateDish(event.deltaY > 0 ? 1 : -1);
   };
 
   const navigateShot = useCallback((direction: -1 | 1) => {
@@ -1373,19 +1291,7 @@ export function DemoDishesCarousel({
   };
 
   useEffect(() => {
-    if (activeIndex === null) {
-      return;
-    }
-
-    if (activeIndex > filteredItems.length - 1) {
-      setActiveIndex(filteredItems.length > 0 ? 0 : null);
-    }
-  }, [activeIndex, filteredItems.length]);
-
-  useEffect(() => {
-    if (activeIndex === null && !activeShot) {
-      return;
-    }
+    if (!isPostOpen && !activeShot) return;
 
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -1393,7 +1299,23 @@ export function DemoDishesCarousel({
     return () => {
       document.body.style.overflow = previousOverflow;
     };
-  }, [activeIndex, activeShot]);
+  }, [isPostOpen, activeShot]);
+
+  useEffect(() => {
+    const dialog = postDialogRef.current;
+    if (!isPostVisible || !dialog) return;
+
+    dialog.showModal();
+    return () => dialog.close();
+  }, [isPostVisible]);
+
+  useEffect(() => {
+    const dialog = postDialogRef.current;
+    if (!isPostVisible || !dialog) return;
+
+    dialog.scrollTop = 0;
+    dialog.querySelector<HTMLElement>("[data-post-focus]")?.focus({ preventScroll: true });
+  }, [activeItemId, isPostImageFullscreen, isPostVisible]);
 
   useEffect(() => {
     if (!activeShotId || !showShotSwipeHint) return;
@@ -1430,137 +1352,27 @@ export function DemoDishesCarousel({
   );
 
   useEffect(() => {
-    if (activeIndex === null) {
-      dishSwipeHintShownForOpenRef.current = false;
-      setShowDishSwipeHint(false);
-      setIsPostImageFullscreen(false);
-      return;
-    }
+    if (!activeShot) return;
 
-    if (!dishSwipeHintShownForOpenRef.current) {
-      dishSwipeHintShownForOpenRef.current = true;
-      setShowDishSwipeHint(true);
-    }
-
-    setPostFeedback(null);
-  }, [activeIndex]);
-
-  useEffect(() => {
-    if (!showDishSwipeHint) return;
-
-    const timeoutId = window.setTimeout(() => {
-      setShowDishSwipeHint(false);
-    }, 4200);
-
-    return () => window.clearTimeout(timeoutId);
-  }, [showDishSwipeHint]);
-
-  useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && activeShot) {
+      if (event.key === "Escape") {
         setActiveShotId(null);
         setActiveShotOrigin(null);
         setIsShotMuted(true);
-        return;
       }
-
-      if (activeShot && (event.key === "ArrowDown" || event.key === "PageDown")) {
-        event.preventDefault();
-        navigateShot(1);
-        return;
-      }
-
-      if (activeShot && (event.key === "ArrowUp" || event.key === "PageUp")) {
-        event.preventDefault();
-        navigateShot(-1);
-        return;
-      }
-
-      if (filteredItems.length === 0) {
-        return;
-      }
-
-      if (event.key === "Escape") {
-        if (isPostImageFullscreen) {
-          setIsPostImageFullscreen(false);
-          return;
-        }
-
-        setActiveIndex(null);
-        return;
-      }
-
-      if (activeIndex === null) {
-        return;
-      }
-
-      if (isPostImageFullscreen) {
-        return;
-      }
-
-      if (event.key === "ArrowUp" || event.key === "PageUp") {
-        event.preventDefault();
-        navigateDish(-1);
-      }
-
       if (event.key === "ArrowDown" || event.key === "PageDown") {
         event.preventDefault();
-        navigateDish(1);
+        navigateShot(1);
+      }
+      if (event.key === "ArrowUp" || event.key === "PageUp") {
+        event.preventDefault();
+        navigateShot(-1);
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [
-    activeIndex,
-    activeShot,
-    filteredItems,
-    isPostImageFullscreen,
-    navigateDish,
-    navigateShot,
-  ]);
-
-  useGSAP(
-    () => {
-      if (activeIndex === null) {
-        return;
-      }
-
-      const reduceMotion = window.matchMedia(
-        "(prefers-reduced-motion: reduce)",
-      ).matches;
-      if (reduceMotion) {
-        return;
-      }
-
-      gsap.set(".dish-overlay-panel", {
-        willChange: "transform, opacity",
-      });
-
-      gsap.fromTo(
-        ".dish-overlay-panel",
-        {
-          yPercent: overlayDirection > 0 ? 8 : -8,
-          opacity: 0.62,
-        },
-        {
-          yPercent: 0,
-          opacity: 1,
-          duration: 0.42,
-          ease: "power3.out",
-          clearProps: "transform,opacity,willChange",
-        },
-      );
-    },
-    {
-      scope: rootRef,
-      dependencies: [activeIndex, overlayDirection],
-      revertOnUpdate: true,
-    },
-  );
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [activeShot, navigateShot]);
 
   useGSAP(
     () => {
@@ -1943,7 +1755,7 @@ export function DemoDishesCarousel({
 
                 if (entry.type === "featured") {
                   return (
-                    <button type="button" key={`featured-${item.id}`} className={getExploreCardClassName(item, index, isLightTheme, true)} onClick={() => { setOverlayDirection(1); setActiveIndex(itemIndex); }} aria-label={`Abrir ${item.name}${itemJourney ? `. ${itemJourney.timeLabel}. ${itemJourney.quip}.` : ""}`}>
+                    <button type="button" key={`featured-${item.id}`} className={getExploreCardClassName(item, index, isLightTheme, true)} onClick={(event) => openPost(item, event.currentTarget)} aria-label={`Abrir ${item.name}${itemJourney ? `. ${itemJourney.timeLabel}. ${itemJourney.quip}.` : ""}`}>
                       <div className="relative h-full overflow-hidden rounded-[inherit]">
                         <div className="absolute inset-0">
                           <DishVisualMedia
@@ -1984,7 +1796,7 @@ export function DemoDishesCarousel({
                 }
 
                 return (
-                  <button type="button" key={item.id} className={getExploreCardClassName(item, index, isLightTheme)} onClick={() => { setOverlayDirection(1); setActiveIndex(itemIndex); }} aria-label={`Abrir ${item.name}${itemJourney ? `. ${itemJourney.timeLabel}. ${itemJourney.quip}.` : ""}`}>
+                  <button type="button" key={item.id} className={getExploreCardClassName(item, index, isLightTheme)} onClick={(event) => openPost(item, event.currentTarget)} aria-label={`Abrir ${item.name}${itemJourney ? `. ${itemJourney.timeLabel}. ${itemJourney.quip}.` : ""}`}>
                     <div className="relative h-full overflow-hidden rounded-[inherit]">
                       <DishVisualMedia
                         item={item}
@@ -2224,276 +2036,133 @@ export function DemoDishesCarousel({
         </div>
       ) : null}
 
-      {activeItem ? (
-        <div
-          className="dish-overlay fixed inset-0 z-50 flex touch-pan-x items-center justify-center bg-[#18090a]/82 px-3 py-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl sm:p-6"
-          role="dialog"
-          aria-modal="true"
-          aria-label={`Detalle de ${getDishDisplayName(activeItem)}`}
-          onWheel={handleDishWheel}
-          onTouchStart={handleMobileOverlayTouchStart}
-          onTouchEnd={handleMobileOverlayTouchEnd}
+      {activeItem && isPostVisible ? (
+        <dialog
+          ref={postDialogRef}
+          className={postStyles.dialog}
+          aria-label={isPostImageFullscreen ? `Imagen de ${getDishDisplayName(activeItem)}` : `Detalle de ${getDishDisplayName(activeItem)}`}
+          onCancel={(event) => {
+            event.preventDefault();
+            if (isPostImageFullscreen) setIsPostImageFullscreen(false);
+            else closePost();
+          }}
+          onClick={(event) => {
+            if (event.target !== event.currentTarget) return;
+            const bounds = event.currentTarget.getBoundingClientRect();
+            if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) {
+              closePost();
+            }
+          }}
+          onWheel={(event) => {
+            if (isPostImageFullscreen || event.ctrlKey || Math.abs(event.deltaY) < 36 || event.currentTarget.scrollHeight > event.currentTarget.clientHeight) return;
+            const now = performance.now();
+            if (now - postWheelTimeRef.current < 650) return;
+            postWheelTimeRef.current = now;
+            navigateDish(event.deltaY < 0 ? -1 : 1);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Tab") {
+              const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("button, a[href], summary"));
+              const edge = event.shiftKey ? controls.at(0) : controls.at(-1);
+              if (document.activeElement === edge) {
+                event.preventDefault();
+                (event.shiftKey ? controls.at(-1) : controls.at(0))?.focus();
+              }
+              return;
+            }
+            if ((event.key === "ArrowLeft" || event.key === "ArrowRight") && activePostImages.length > 1) {
+              event.preventDefault();
+              movePostImage(event.key === "ArrowLeft" ? -1 : 1);
+            }
+            if (!isPostImageFullscreen && event.currentTarget.scrollHeight <= event.currentTarget.clientHeight) {
+              if (event.key === "ArrowUp" || event.key === "ArrowDown" || event.key === "PageUp" || event.key === "PageDown") {
+                event.preventDefault();
+                navigateDish(event.key === "ArrowUp" || event.key === "PageUp" ? -1 : 1);
+              }
+            }
+          }}
         >
-          <button
-            type="button"
-            className="dish-overlay-backdrop absolute inset-0"
-            aria-label="Cerrar producto"
-            onClick={() => setActiveIndex(null)}
-          />
-
-          <article className="dish-overlay-panel relative z-10 mx-auto h-[min(94svh,52rem)] w-full max-w-[29rem] overflow-hidden rounded-[2rem] border border-[#FFF7E8]/22 bg-[#24110E] text-[#FFF7E8] shadow-[0_34px_110px_rgba(0,0,0,0.56)] md:h-[min(88dvh,46rem)] md:max-w-[72rem] md:rounded-[2.4rem]">
-            <button
-              type="button"
-              onClick={() => setIsPostImageFullscreen(true)}
-              className="absolute inset-0 w-full md:right-auto md:w-[56%]"
-              aria-label="Ver imagen del producto en grande"
-            >
-              {activePostImage ? (
-                <DishVisualMedia
-                  item={activeItem}
-                  src={activePostImage}
-                  sizes="(max-width: 767px) 100vw, 56vw"
-                  className="scale-[1.01] transition-transform duration-700 ease-out hover:scale-[1.035] motion-reduce:transition-none motion-reduce:hover:scale-[1.01]"
-                  priority
-                />
-              ) : (
-                <span className="flex h-full w-full items-center justify-center px-6 text-sm text-[#FFF7E8]/70">
-                  Imagen no disponible
-                </span>
-              )}
-            </button>
-
-            <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(20,7,7,0.42)_0%,rgba(20,7,7,0.04)_25%,rgba(20,7,7,0.10)_42%,rgba(25,8,9,0.92)_73%,rgba(18,6,7,0.99)_100%)] md:w-[56%] md:bg-[linear-gradient(90deg,rgba(16,5,6,0.08)_0%,rgba(16,5,6,0.02)_72%,rgba(18,6,7,0.32)_100%)]" />
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-44 bg-[radial-gradient(circle_at_50%_120%,rgba(116,19,20,0.42),transparent_72%)] md:inset-y-0 md:left-auto md:h-auto md:w-[56%] md:bg-[radial-gradient(circle_at_110%_50%,rgba(116,19,20,0.40),transparent_72%)]" />
-
-            <header className="absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-3 p-4 md:p-6">
-              <Link
-                href={getVenueHref(activeItem)}
-                className="flex min-w-0 items-center gap-2.5 rounded-full border border-[#FFF7E8]/20 bg-[#16090a]/42 py-1.5 pl-1.5 pr-3 text-[#FFF7E8] shadow-[0_10px_30px_rgba(0,0,0,0.24)] backdrop-blur-xl transition hover:bg-[#16090a]/62 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FED47D]"
-              >
-                <span className="relative inline-flex h-10 w-10 shrink-0 overflow-hidden rounded-full border border-[#FFF7E8]/24 bg-[#741314] text-sm font-semibold text-[#FFF7E8]">
-                  {(activeItem.venue.logoUrl ?? activeItem.venue.coverUrl) ? (
-                    <Image
-                      src={activeItem.venue.logoUrl ?? activeItem.venue.coverUrl ?? ""}
-                      alt={activeItem.venue.name}
-                      fill
-                      sizes="40px"
-                      className="object-cover"
-                    />
-                  ) : (
-                    <span className="flex h-full w-full items-center justify-center">
-                      {getVenueAvatarLabel(activeItem)}
-                    </span>
-                  )}
-                </span>
-                <span className="min-w-0">
-                  <span className="block max-w-[10.5rem] truncate text-xs font-extrabold leading-4 text-[#FFF7E8] sm:max-w-[16rem] sm:text-sm">
-                    {activeItem.venue.name}
-                  </span>
-                  <span className="block max-w-[10.5rem] truncate text-[10px] font-medium leading-4 text-[#FFF7E8]/72 sm:max-w-[16rem] sm:text-xs">
-                    {getVenueDistanceLabel(activeItem, userLocation)}
-                  </span>
-                </span>
-              </Link>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => void handleShareDish(activeItem)}
-                  className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#FFF7E8]/20 bg-[#16090a]/42 text-[#FFF7E8] shadow-[0_10px_30px_rgba(0,0,0,0.24)] backdrop-blur-xl transition hover:bg-[#16090a]/62 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FED47D]"
-                  aria-label="Compartir producto"
-                >
-                  <Send className="h-5 w-5" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveIndex(null)}
-                  className="pickyalo-light-control inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#FFF7E8]/20 bg-[#16090a]/42 text-[#FFF7E8] shadow-[0_10px_30px_rgba(0,0,0,0.24)] backdrop-blur-xl transition hover:bg-[#16090a]/62 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FED47D]"
-                  aria-label="Cerrar"
-                >
-                  <X className="h-5 w-5" aria-hidden="true" />
-                </button>
-              </div>
-            </header>
-
-            {activePostImages.length > 1 ? (
-              <>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setActivePostImageIndex((current) =>
-                      getWrappedIndex(activePostImages.length, current - 1),
-                    )
-                  }
-                  className="absolute left-3 top-[43%] z-20 inline-flex h-12 w-12 -translate-y-1/2 items-center justify-center text-[#FFF7E8] drop-shadow-[0_4px_12px_rgba(0,0,0,0.72)] transition hover:-translate-x-1 hover:text-[#FDE3AD] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FED47D] md:left-6"
-                  aria-label="Ver imagen anterior"
-                >
-                  <ArrowLeft className="h-7 w-7" strokeWidth={1.8} aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setActivePostImageIndex((current) =>
-                      getWrappedIndex(activePostImages.length, current + 1),
-                    )
-                  }
-                  className="absolute right-3 top-[43%] z-20 inline-flex h-12 w-12 -translate-y-1/2 items-center justify-center text-[#FFF7E8] drop-shadow-[0_4px_12px_rgba(0,0,0,0.72)] transition hover:translate-x-1 hover:text-[#FDE3AD] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FED47D] md:left-[50.5%] md:right-auto"
-                  aria-label="Ver imagen siguiente"
-                >
-                  <ArrowRight className="h-7 w-7" strokeWidth={1.8} aria-hidden="true" />
-                </button>
-                <p className="absolute inset-x-0 top-[52%] z-20 text-center text-[11px] font-extrabold tabular-nums tracking-[0.18em] text-[#FFF7E8] drop-shadow-[0_3px_10px_rgba(0,0,0,0.8)] md:bottom-7 md:left-[8%] md:right-auto md:top-auto md:w-[40%]" aria-label={`Imagen ${activePostImageIndex + 1} de ${activePostImages.length}`}>
-                  {activePostImageIndex + 1} / {activePostImages.length}
-                </p>
-              </>
-            ) : null}
-
-            <section className="absolute inset-x-0 bottom-0 z-20 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-6 md:left-auto md:flex md:h-full md:w-[44%] md:flex-col md:justify-center md:border-l md:border-[#FFF7E8]/12 md:bg-[#180809]/94 md:p-7 md:pt-24 md:backdrop-blur-xl lg:p-9 lg:pt-24">
-              {showDishSwipeHint ? (
-                <div className="pointer-events-none mb-3 flex justify-center md:justify-start" role="status">
-                  <span className="inline-flex items-center gap-2 rounded-full border border-[#FDE3AD]/26 bg-[#16090a]/44 px-3 py-2 text-[10px] font-bold text-[#FFF7E8]/84 shadow-[0_8px_24px_rgba(0,0,0,0.22)] backdrop-blur-lg">
-                    <ArrowLeft className="h-3.5 w-3.5 text-[#FED47D] motion-safe:animate-pulse" aria-hidden="true" />
-                    Desliza o usa las flechas
-                    <ArrowRight className="h-3.5 w-3.5 text-[#FED47D] motion-safe:animate-pulse" aria-hidden="true" />
-                  </span>
-                </div>
-              ) : null}
-
-              <div className="flex flex-wrap items-center gap-2">
-                {activeItem.categoryName ? (
-                  <span className="inline-flex min-h-8 items-center rounded-full border border-[#FDE3AD]/28 bg-[#FFF7E8]/13 px-3 text-[10px] font-extrabold uppercase tracking-[0.08em] text-[#FFF7E8] backdrop-blur-lg">
-                    {activeItem.categoryName}
-                  </span>
-                ) : null}
-                {activeItem.pickupEtaMin ? (
-                  <span className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-[#FFF7E8]/18 bg-[#16090a]/28 px-3 text-[10px] font-bold text-[#FFF7E8]/82 backdrop-blur-lg">
-                    <Clock3 className="h-3.5 w-3.5" aria-hidden="true" />
-                    {activeItem.pickupEtaMin} min
-                  </span>
-                ) : null}
-              </div>
-
-              <div className="mt-3 flex items-end justify-between gap-3">
-                <h2 className="min-w-0 text-[clamp(1.75rem,8vw,2.65rem)] font-black leading-[0.96] tracking-[-0.045em] text-[#FFF7E8] md:text-[clamp(2.3rem,4vw,3.8rem)]">
-                  {getDishDisplayName(activeItem)}
-                </h2>
-                <ProductPriceBadge
-                  priceAmount={activeItem.priceAmount}
-                  currency={activeItem.currency}
-                  priceDisplayMode={activeItem.priceDisplayMode}
-                  priceDisplayText={activeItem.priceDisplayText}
-                  pricesVisible={activeItem.venue.pricesVisible}
-                  className="shrink-0 border-[#FDE3AD]/22 bg-[#FDE3AD] text-[#24110E] shadow-[0_10px_28px_rgba(0,0,0,0.22)]"
-                />
-              </div>
-
-              {activeItem.description ? (
-                <p className="mt-3 line-clamp-2 text-sm font-medium leading-5 text-[#FFF7E8]/74 md:max-w-[36rem] md:text-base md:leading-6">
-                  {getShortDescription(activeItem)}
-                </p>
-              ) : null}
-
-              <Link
-                href={getVenueHref(activeItem)}
-                className="mt-3 flex min-h-11 items-center gap-2.5 rounded-2xl border border-[#FFF7E8]/14 bg-[#FFF7E8]/8 px-3 text-xs font-semibold text-[#FFF7E8]/88 backdrop-blur-lg transition hover:bg-[#FFF7E8]/13 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FED47D]"
-              >
-                <MapPin className="h-4 w-4 shrink-0 text-[#FED47D]" aria-hidden="true" />
-                <span className="min-w-0 truncate">{activeItem.venue.name}</span>
-                <span className="ml-auto shrink-0 text-[#FFF7E8]/60">{getVenueDistanceLabel(activeItem, userLocation)}</span>
-              </Link>
-
-              {postFeedback ? (
-                <p className="mt-3 rounded-xl border border-[#FDE3AD]/22 bg-[#16090a]/40 px-3 py-2 text-xs font-semibold leading-4 text-[#FFF7E8] backdrop-blur-lg" role="status">
-                  {postFeedback}
-                </p>
-              ) : null}
-
-              <div className="mt-3 flex items-center gap-2">
-                <Link
-                  href={getVenueHref(activeItem)}
-                  aria-label="Ver ficha del local e información completa del producto"
-                  className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-[#fff4df] px-5 text-sm font-black text-[#531013] shadow-[0_14px_34px_rgba(0,0,0,0.28)] transition hover:bg-[#f9d99e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FED47D] focus-visible:ring-offset-2 focus-visible:ring-offset-[#24110E]"
-                >
-                  <Info className="h-4 w-4" aria-hidden="true" />
-                  Ver el local
-                </Link>
-                {activeItem.venue.phone ? (
-                  <a
-                    href={`tel:${activeItem.venue.phone}`}
-                    className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-[#FDE3AD]/26 bg-[#741314] text-[#FDE3AD] shadow-[0_14px_34px_rgba(0,0,0,0.24)] transition hover:bg-[#5F0F10] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FED47D] focus-visible:ring-offset-2 focus-visible:ring-offset-[#24110E]"
-                    aria-label={`Llamar a ${activeItem.venue.name}`}
-                  >
-                    <Phone className="h-5 w-5" aria-hidden="true" />
-                  </a>
-                ) : null}
-              </div>
-
-              {hasActiveVenueNavigation ? (
-                <div className="mt-3 flex items-center justify-between gap-3 text-[10px] font-bold uppercase tracking-[0.1em] text-[#FFF7E8]/58">
-                  <button
-                    type="button"
-                    onClick={() => navigateDish(-1)}
-                    className="inline-flex min-h-11 items-center gap-1 rounded-full px-2 text-[#FFF7E8]/78 transition hover:text-[#FDE3AD] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FED47D]"
-                    aria-label="Producto anterior del local"
-                  >
-                    <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                    Anterior
-                  </button>
-                  <span>{activeVenuePosition + 1} / {activeVenueItems.length}</span>
-                  <button
-                    type="button"
-                    onClick={() => navigateDish(1)}
-                    className="inline-flex min-h-11 items-center gap-1 rounded-full px-2 text-[#FFF7E8]/78 transition hover:text-[#FDE3AD] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FED47D]"
-                    aria-label="Producto siguiente del local"
-                  >
-                    Siguiente
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                </div>
-              ) : null}
-            </section>
-          </article>
-
-          {isPostImageFullscreen ? (
-            <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black p-4">
-              <button
-                type="button"
-                onClick={() => setIsPostImageFullscreen(false)}
-                className="pickyalo-light-control absolute right-4 top-[max(1rem,env(safe-area-inset-top))] inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/12 text-white backdrop-blur-md transition hover:bg-white/18"
-                aria-label="Cerrar imagen"
-              >
-                <X className="h-6 w-6" />
+          {isPostImageFullscreen && activePostImage ? (
+            <div className={postStyles.fullscreen} data-post-gallery onTouchStart={handleMobileOverlayTouchStart} onTouchEnd={handleMobileOverlayTouchEnd}>
+              <DishVisualMedia item={activeItem} src={activePostImage} sizes="100vw" className={postStyles.contain} fit="contain" />
+              <button type="button" className={postStyles.closeImage} onClick={() => setIsPostImageFullscreen(false)} aria-label="Cerrar imagen" data-post-focus>
+                <X aria-hidden="true" size={22} />
               </button>
-              {activePostImage ? (
-                <DishVisualMedia
-                  item={activeItem}
-                  src={activePostImage}
-                  sizes="100vw"
-                  className=""
-                  fit="contain"
-                  priority
-                />
-              ) : null}
-              {activePostImages.length > 1 ? (
-                <div className="absolute inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] flex items-center justify-center gap-2">
-                  {activePostImages.map((image, index) => (
-                    <button
-                      key={`fullscreen-${activeItem.id}-${image}`}
-                      type="button"
-                      onClick={() => setActivePostImageIndex(index)}
-                      className={`h-2.5 w-2.5 rounded-full border border-white/80 shadow-[0_1px_4px_rgba(0,0,0,0.65)] transition-[background-color,transform] ${
-                        index === activePostImageIndex
-                          ? "scale-110 bg-[#FDE3AD]"
-                          : "bg-white/35"
-                      }`}
-                      aria-label={`Ver imagen ${index + 1}`}
-                    />
-                  ))}
-                </div>
-              ) : null}
+              {activePostImages.length > 1 && <div className={postStyles.fullscreenDots}>
+                {activePostImages.map((image, index) => (
+                  <button type="button" key={image} aria-label={`Ver imagen ${index + 1}`} aria-pressed={index === activePostImageIndex} onClick={() => setActivePostImageIndex(index)} />
+                ))}
+              </div>}
             </div>
-          ) : null}
-        </div>
+          ) : (
+            <article key={activeItem.id} className={postStyles.post} onTouchStart={handleMobileOverlayTouchStart} onTouchEnd={handleMobileOverlayTouchEnd} onTouchCancel={() => { mobileOverlayTouchStartRef.current = null; }}>
+              <header className={postStyles.header}>
+                <span className={postStyles.venue}>
+                  <span className={postStyles.avatar}>
+                    {activeItem.venue.logoUrl || activeItem.venue.coverUrl ? (
+                      <Image src={activeItem.venue.logoUrl ?? activeItem.venue.coverUrl ?? ""} alt="" fill sizes="36px" />
+                    ) : getVenueAvatarLabel(activeItem)}
+                  </span>
+                  <span>{activeItem.venue.name}</span>
+                </span>
+                <button type="button" onClick={closePost} aria-label="Cerrar">
+                  <X aria-hidden="true" size={22} />
+                </button>
+              </header>
+
+              <div className={postStyles.gallery} data-post-gallery>
+                {activePostImage ? (
+                  <DishVisualMedia item={activeItem} src={activePostImage} sizes="(max-width: 720px) 100vw, 940px" className={postStyles.photo} />
+                ) : <p className={postStyles.missing}>Imagen no disponible</p>}
+                {activePostImages.length > 1 && <>
+                  <div className={postStyles.imageCount} aria-hidden="true">
+                    {activePostImages.map((image, index) => <span key={image} data-current={index === activePostImageIndex} />)}
+                  </div>
+                  <span className="sr-only" role="status">Imagen {activePostImageIndex + 1} de {activePostImages.length}</span>
+                  <button type="button" className={postStyles.prev} onClick={() => movePostImage(-1)} aria-label="Ver imagen anterior"><ChevronLeft size={20} aria-hidden="true" /></button>
+                  <button type="button" className={postStyles.next} onClick={() => movePostImage(1)} aria-label="Ver imagen siguiente"><ChevronRight size={20} aria-hidden="true" /></button>
+                </>}
+                <div className={postStyles.titleRow}>
+                  <h2 tabIndex={-1} data-post-focus>{getDishDisplayName(activeItem)}</h2>
+                  {publishedPostPrice ? <span className={postStyles.price}>{publishedPostPrice}</span> : null}
+                </div>
+                <div className={postStyles.tools}>
+                  <button type="button" onClick={() => void handleShareDish(activeItem)} aria-label="Compartir producto"><Send aria-hidden="true" size={18} /></button>
+                  {activePostImage && <button type="button" onClick={() => setIsPostImageFullscreen(true)} aria-label="Ampliar foto"><Expand aria-hidden="true" size={18} /></button>}
+                </div>
+              </div>
+
+              <div className={postStyles.details}>
+                <div>
+                  {postDescription && <p className={postStyles.description}>{postDescription}</p>}
+                  <details className={postStyles.allergens}>
+                    <summary>Alérgenos <ChevronDown size={14} aria-hidden="true" /></summary>
+                    <p>{postAllergens || "Información por confirmar"}. Consulta las trazas con el local.</p>
+                  </details>
+                </div>
+                <Link href={getVenueHref(activeItem)} className={postStyles.cta}>
+                  Descubrir el local <ArrowRight size={17} aria-hidden="true" />
+                </Link>
+                {postFeedback && <p className={postStyles.feedback} role="status">{postFeedback}</p>}
+                {relatedItems.length > 0 && <section className={postStyles.related} aria-label="Más del local">
+                  <h3>Más del local</h3>
+                  <ul>
+                    {relatedItems.map((item) => (
+                      <li key={item.id}>
+                        <button type="button" onClick={() => openPost(item)} aria-label={`Abrir ${getDishDisplayName(item)}`}>
+                          <span className={postStyles.relatedPhoto}>
+                            {item.imageUrl && <Image src={item.imageUrl} alt="" fill sizes="(max-width: 720px) 30vw, 76px" />}
+                          </span>
+                          <span>{getDishDisplayName(item)}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>}
+              </div>
+            </article>
+          )}
+        </dialog>
       ) : null}
       {isManualLocationOpen ? (
         <ManualLocationPicker

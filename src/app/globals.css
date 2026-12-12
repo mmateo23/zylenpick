@@ -40,6 +40,7 @@
   --radius-lg: 24px;
   --radius-xl: 32px;
   --radius-full: 999px;
+  --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
@@ -49,6 +50,19 @@
   --space-10: 40px;
   --space-12: 48px;
   --space-16: 64px;
+  --font-display: var(--font-clash-grotesk-bold, Arial), sans-serif;
+  --font-body: var(--font-geist-sans, Arial), sans-serif;
+  --type-display: clamp(2.5rem, 1.8rem + 3vw, 4.5rem);
+  --type-title: clamp(1.375rem, 1.1rem + 1vw, 2rem);
+  --type-body: 1rem;
+  --type-small: 0.875rem;
+  --leading-display: 1.03;
+  --leading-title: 1.16;
+  --leading-body: 1.5;
+  --motion-fast: 160ms;
+  --motion-ease: ease-out;
+  --control-min: 2.75rem;
+  --focus-width: 2px;
   --status-danger: #e5484d;
   --status-warning: #d6a648;
 
@@ -88,6 +102,12 @@
   --shadow: var(--shadow-soft);
   --soft-shadow: var(--shadow-soft);
   --card-shadow: 0 10px 24px rgba(116, 19, 20, 0.14);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0ms;
+  }
 }
 
 .dark {

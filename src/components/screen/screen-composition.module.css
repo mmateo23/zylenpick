@@ -1,0 +1,166 @@
+.frame {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  overflow: hidden;
+  font-family: var(--font-body);
+  background: #24110e;
+}
+.poster {
+  --ink: #fff7e8;
+  --accent: var(--brand-cream);
+  --paper: var(--brand-primary);
+  --editorial: Georgia, "Times New Roman", serif;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template: "copy art" 100% / 42% 58%;
+  color: var(--ink);
+  background: var(--paper);
+  overflow-wrap: anywhere;
+}
+.art { grid-area: art; overflow: hidden; position: relative; }
+.copy {
+  grid-area: copy;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 5cqmin 3cqw 5cqmin 4.5cqw;
+  gap: 5.2cqmin;
+}
+.brand {
+  font-weight: 630;
+  font-size: 3.5cqmin;
+  line-height: 1.15;
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  gap: 1.6cqmin;
+}
+.brand[data-size="long"] { font-size: 2.8cqmin; }
+.brand::before {
+  content: "";
+  flex: none;
+  width: 4cqmin;
+  height: 4cqmin;
+  background: currentColor;
+  clip-path: polygon(50% 0,61% 32%,86% 14%,68% 39%,100% 50%,68% 61%,86% 86%,61% 68%,50% 100%,39% 68%,14% 86%,32% 61%,0 50%,32% 39%,14% 14%,39% 32%);
+}
+.poster :is(h1,h3) {
+  font: 700 10.25cqmin/1.03 var(--font-display);
+  letter-spacing: -.012em;
+  word-spacing: .05em;
+  color: inherit;
+  text-wrap: balance;
+}
+.headline [data-size="medium"] { font-size: 7.7cqmin; }
+.headline [data-size="long"] { font-size: 5cqmin; }
+.price { margin-top: 4.5cqmin; font: italic 10cqmin/1 var(--editorial); color: var(--accent); }
+.price[data-long="true"] { font-size: 4.8cqmin; }
+.poster[data-layout="hero"] .art { border-radius: 48% 0 0 48% / 50% 0 0 50%; }
+.poster[data-layout="hero"] .price { display: flex; align-items: center; gap: 2.6cqmin; }
+.poster[data-layout="hero"] .price:not([data-long="true"])::after {
+  content: "";
+  width: 10cqmin;
+  height: .23cqmin;
+  background: currentColor;
+}
+
+/* An arched photograph ties the first entry to the selection beside it. */
+.poster[data-layout="menu"] {
+  --paper: #490d15;
+  grid-template: "art copy" 100% / 40% 60%;
+  padding: 5cqmin;
+}
+.poster[data-layout="menu"] .art { border-radius: 50% 50% 0 0 / 37% 37% 0 0; }
+.poster[data-layout="menu"] .copy { padding: 0 2cqw 0 4cqw; gap: 3.5cqmin; }
+.menu :is(h1,h3) {
+  font: italic 400 12.5cqmin/1 var(--editorial);
+  letter-spacing: -.04em;
+  margin-bottom: 4.2cqmin;
+}
+.line {
+  display: flex;
+  align-items: baseline;
+  gap: 1.5cqmin;
+  font-size: 4.2cqmin;
+  line-height: 1.15;
+  font-weight: 550;
+  padding-block: 2.25cqmin;
+}
+.line:first-of-type { color: var(--accent); font-weight: 720; }
+.line[data-size="medium"] { font-size: 3.95cqmin; }
+.line[data-size="long"] { font-size: 2.85cqmin; }
+.line i { flex: 1 0 3cqmin; border-bottom: .28cqmin dotted #fde3ad87; }
+.line b { max-width: 35%; text-align: right; flex: none; font-weight: 650; color: var(--accent); font-variant-numeric: tabular-nums; }
+.line b[data-long="true"] { font-size: 2.9cqmin; }
+
+/* One photographic spread. The current item occupies the entire primary region. */
+.poster[data-layout="showcase"] {
+  --paper: #24110e;
+  grid-template: "art strip" 100% / 59fr 41fr;
+  gap: .75cqmin;
+}
+.poster[data-layout="showcase"] .copy {
+  grid-area: art;
+  padding: 0;
+  justify-content: space-between;
+}
+.poster[data-layout="showcase"] .brand {
+  padding: 4.5cqmin 5cqmin 8cqmin;
+  background: linear-gradient(#140801e0, #140801b8 58%, transparent);
+  color: var(--ink);
+}
+.poster[data-layout="showcase"] .headline, .label {
+  background: linear-gradient(transparent, #130703ba 28%, #130703f5);
+  padding: 13cqmin 5cqmin 5cqmin;
+}
+.poster[data-layout="showcase"] .headline :is(h1,h3) { font-size: 8.5cqmin; }
+.poster[data-layout="showcase"] .headline [data-size="medium"] { font-size: 6.6cqmin; }
+.poster[data-layout="showcase"] .headline [data-size="long"] { font-size: 4.5cqmin; }
+.poster[data-layout="showcase"] .price { margin-top: 1.9cqmin; font-size: 7cqmin; }
+.poster[data-layout="showcase"] .price[data-long="true"] { font-size: 3.8cqmin; }
+.strip {
+  grid-area: strip;
+  display: grid;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: .75cqmin;
+}
+.pick { position: relative; overflow: hidden; }
+.label { position: absolute; inset: auto 0 0; padding: 10cqmin 3.5cqmin 3.5cqmin; }
+.label p { font: 650 4.25cqmin/1.1 var(--font-body); text-wrap: balance; }
+.label [data-size="long"] { font-size: 3cqmin; }
+.label b { display: block; margin-top: 1.1cqmin; font: italic 4.7cqmin/1 var(--editorial); color: var(--accent); }
+.label b[data-long="true"] { font-size: 3.2cqmin; }
+
+.poster:is([data-layout="promotion"],[data-layout="photo"]) {
+  --paper: #24110e;
+  --photo-fit: contain;
+  grid-template: "art copy" 100% / 64% 36%;
+}
+.poster[data-layout="promotion"] { --paper: #fde3ad; --ink: #741314; --accent: #24110e; }
+.poster:is([data-layout="promotion"],[data-layout="photo"]) :is(h1,h3) { font-size: 6.7cqmin; }
+.poster:is([data-layout="promotion"],[data-layout="photo"]) .headline [data-size="long"] { font-size: 4.3cqmin; }
+.kicker { text-transform: uppercase; font-weight: 700; font-size: 2.6cqmin; letter-spacing: .14em; }
+@container (aspect-ratio < 1 / 1) {
+  .frame .poster { grid-template: "art" 54% "copy" 46% / 100%; }
+  .frame .poster[data-layout="hero"] .art { border-radius: 0 0 50% 50% / 0 0 35% 35%; }
+  .copy { padding: 5cqmin 7cqmin; gap: 4cqmin; }
+  .poster[data-layout="menu"] { grid-template-rows: 42% 58%; }
+  .poster[data-layout="menu"] .copy { padding: 3cqmin 1.5cqmin 0; }
+  .poster[data-layout="menu"] .art { border-radius: 50% 50% 0 0 / 50% 50% 0 0; }
+  .frame .poster[data-layout="showcase"] { grid-template: "art" 61fr "strip" 39fr / 100%; }
+  .strip { grid-template: 100% / repeat(2, minmax(0, 1fr)); }
+  .label p { font-size: 3.9cqmin; }
+  .label b { font-size: 4.4cqmin; }
+  .poster:is([data-layout="promotion"],[data-layout="photo"]) { grid-template-rows: 67% 33%; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .poster { animation: reveal .44s ease-out both; }
+  .headline, .menu { animation: settle .54s ease-out both; }
+}
+@keyframes reveal { from { opacity: .42; } }
+@keyframes settle { from { transform: translateY(1.35cqmin); } }

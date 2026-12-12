@@ -1,0 +1,34 @@
+.page { background:#fff7e8; color:#24110e; }
+.guide { color:#5f0f10; }
+.heading { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:0 0 1.15rem; border-bottom:3px double #74131455; }
+.heading h1 { font:400 clamp(2.35rem,6vw,4.7rem)/1 Georgia,serif; letter-spacing:-.05em; }
+.heading p { max-width:42ch; margin-top:.6rem; color:#62463c; font-size:1rem; line-height:1.45; }
+.art { width:clamp(72px,18vw,160px); height:clamp(70px,12vw,116px); object-fit:contain; }
+.toolbar { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:.5rem; padding-top:.85rem; }
+.toolbar h2 { font-family:inherit; font-size:1rem; font-weight:650; }
+.toolbar a { display:inline-flex; align-items:center; gap:.45rem; min-height:44px; font-size:.9rem; text-decoration:underline; text-underline-offset:4px; padding-inline:.4rem; }
+.legend { display:flex; flex-wrap:wrap; justify-content:center; gap:.4rem; }
+.legend button { display:inline-flex; align-items:center; gap:.45rem; min-height:44px; max-width:100%; padding:.3rem .65rem .3rem .35rem; border:1px solid #74131435; border-radius:.85rem; background:#fffaf0; color:#5f0f10; font-size:.81rem; font-weight:600; line-height:1.2; text-align:start; }
+.symbol { display:grid; place-items:center; width:27px; height:27px; flex:none; border-radius:50%; background:#f7e3bb; }
+.symbol svg { width:17px; height:17px; }
+.legend button[aria-pressed="true"] { background:#741314; color:#fff7e8; border-color:#741314; }
+.legend button[aria-pressed="true"] .symbol { background:#fff7e8; color:#741314; }
+.legend button[aria-pressed="true"] span:last-child { text-decoration:underline; text-underline-offset:3px; }
+.legend button:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
+@media (min-width:640px) { .legend { justify-content:flex-start; } }
+.directory { padding:1.4rem 0; scroll-margin-top:5rem; }
+.directory h2 { font:400 2rem/1.1 Georgia,serif; letter-spacing:-.04em; }
+.directory details { margin-top:.75rem; border-block:1px solid #74131444; }
+.directory summary { padding:.85rem .25rem; cursor:pointer; font-weight:650; }
+.directory details button { display:flex; min-height:54px; width:100%; align-items:center; gap:.75rem; padding:.65rem .25rem; text-align:left; border-top:1px solid #74131425; }
+.directory small { display:block; }
+.directory details button > svg { margin-left:auto; }
+.glyph { display:grid; place-items:center; width:38px; height:38px; flex:none; border-radius:.6rem; background:#fde3ad; color:#741314; }
+.directory p { margin-top:.75rem; }
+.directory p button { min-height:44px; text-decoration:underline; }
+:global(.dark) .page { background:#321018; color:#fff7e8; }
+:global(.dark) .guide,:global(.dark) .heading p { color:#fff1d6; }
+:global(.dark) .legend button { background:#491b21; border-color:#ffe8bd66; color:#fff1d6; }
+:global(.dark) .symbol { background:#613038; }
+:global(.dark) .legend button[aria-pressed="true"] { background:#fde3ad; color:#421218; }
+:global(.dark) .heading,:global(.dark) .directory details,:global(.dark) .directory details button { border-color:#fde3ad55; }

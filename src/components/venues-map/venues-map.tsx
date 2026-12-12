@@ -1,5 +1,11 @@
 "use client";
 
+import styles from "./city-guide.module.css";
+import urban from "./urban-guide.module.css";
+import { paintUrbanDirection, type UrbanDirection } from "./urban-directions";
+import dynamic from "next/dynamic";
+import { UrbanHud } from "./urban-hud";
+import { frameUrbanPlace, mountUrbanPlaces, paintUrbanAtlas } from "./urban-atlas";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -68,6 +74,8 @@ import {
 } from "@/features/transit/urbanos-talavera-client";
 import { captureLugarVisto } from "@/lib/analytics/posthog-events";
 
+const UrbanExhibit = dynamic(() => import("./urban-exhibit").then(module => module.UrbanExhibit));
+
 type VenuesMapProps = {
   accessToken: string;
   venues: VenueMapItem[];
@@ -80,9 +88,12 @@ type VenuesMapProps = {
   autoLocate?: boolean;
   initialExploreOnly?: boolean;
   initialTransitLine?: string;
+  discoverTransitStops?: boolean;
   initialTransitDirection?: string;
   initialTransitFrom?: string;
   initialTransitTo?: string;
+  cityGuide?: boolean;
+  direction?: UrbanDirection;
   withSiteHeader?: boolean;
   guidedDiscovery?: boolean;
   guidedDiscoveryStandalone?: boolean;
@@ -167,6 +178,7 @@ function createPlaceAreasData(
               type: "Feature" as const,
               properties: {
                 id: place.id,
+                category: place.category,
                 active: place.id === selectedPlaceId,
               },
               geometry: place.geometry,
@@ -274,7 +286,7 @@ function createVenueMarkerElement(venue: VenueMapItem) {
   return element;
 }
 
-function createPlaceMarkerElement(place: PublicMapPlace, gameAtlas = false) {
+function createPlaceMarkerElement(place: PublicMapPlace, gameAtlas = false, deferPhoto = false) {
   const element = document.createElement("button");
   element.type = "button";
   element.className = "pickyalo-map-marker pickyalo-map-marker--place";
@@ -293,18 +305,21 @@ function createPlaceMarkerElement(place: PublicMapPlace, gameAtlas = false) {
   if (usesThumbnail) {
     element.classList.add("pickyalo-map-marker--landmark");
     const image = document.createElement("img");
-    image.src = place.coverImageUrl ?? "";
+    if (!deferPhoto) image.src = place.coverImageUrl ?? "";
     image.alt = "";
     image.loading = "lazy";
     image.decoding = "async";
     image.draggable = false;
+    const frame = document.createElement("span");
+    frame.className = "pickyalo-map-marker-photo";
     image.addEventListener("error", () => {
-      image.remove();
+      frame.remove();
       element.classList.remove("pickyalo-map-marker--landmark");
       element.classList.add("pickyalo-map-marker--image-fallback");
       element.style.setProperty("--marker-size", "50px");
     });
-    element.append(image);
+    frame.append(image);
+    element.append(frame);
 
     const iconBadge = document.createElement("span");
     iconBadge.className = "pickyalo-map-marker-icon";
@@ -517,9 +532,12 @@ export function VenuesMap({
   autoLocate = false,
   initialExploreOnly = false,
   initialTransitLine,
+  discoverTransitStops = true,
   initialTransitDirection,
   initialTransitFrom,
   initialTransitTo,
+  cityGuide = false,
+  direction,
   withSiteHeader = false,
   guidedDiscovery = false,
   guidedDiscoveryStandalone = false,
@@ -537,6 +555,22 @@ export function VenuesMap({
   const transitMarkersRef = useRef<Marker[]>([]);
   const userMarkerRef = useRef<Marker | null>(null);
   const hasCenteredOnUserRef = useRef(false);
+  const [perspective, setPerspective] = useState(true);
+  const perspectiveRef = useRef(true);
+  const urbanSource = useRef<ReturnType<typeof mountUrbanPlaces> | null>(null);
+  const [siteNight, setSiteNight] = useState(false);
+  useEffect(() => {
+    if (!cityGuide) return;
+    const root = document.documentElement;
+    const sync = () => setSiteNight(root.classList.contains("dark"));
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(root, { attributes: true, attributeFilter: ["class"] });
+    return () => observer.disconnect();
+  }, [cityGuide]);
+  const [nightOverride, setNightOverride] = useState<boolean | null>(null);
+  const night = cityGuide && (nightOverride ?? (direction === "cinematic" || siteNight));
+  const [mapFailed, setMapFailed] = useState(false);
   const [mapReady, setMapReady] = useState(false);
   const [mapView, setMapView] = useState<MapView>("map");
   const [isCityView, setIsCityView] = useState(false);
@@ -555,7 +589,7 @@ export function VenuesMap({
     startingFilter,
   );
   const [selection, setSelection] = useState<Selection | null>(
-    guidedDiscoveryStandalone
+    (guidedDiscoveryStandalone || cityGuide)
       ? null
       : initialExplorePlace
       ? { type: "place", item: initialExplorePlace }
@@ -616,7 +650,7 @@ export function VenuesMap({
       source: "mapa",
     });
   }, [openPlace]);
-  const [mobileSelectionOpen, setMobileSelectionOpen] = useState(Boolean(initialExplorePlace || initialCategoryPlace));
+  const [mobileSelectionOpen, setMobileSelectionOpen] = useState(!cityGuide && Boolean(initialExplorePlace || initialCategoryPlace));
   const [isImmersive, setIsImmersive] = useState(false);
   const [immersiveFiltersOpen, setImmersiveFiltersOpen] = useState(false);
   const [legendOpen, setLegendOpen] = useState(false);
@@ -855,7 +889,7 @@ export function VenuesMap({
     document.body.style.overflow = "hidden";
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || event.defaultPrevented || document.querySelector('[role="dialog"][data-state="open"]')) return;
       if (immersiveFiltersOpen) {
         setImmersiveFiltersOpen(false);
         return;
@@ -869,6 +903,14 @@ export function VenuesMap({
       window.removeEventListener("keydown", handleKeyDown);
     };
   }, [immersiveFiltersOpen, isImmersive]);
+
+  const pickUrbanPlace = useCallback((place: PublicMapPlace) => {
+    setTransitStopName(null);
+    setQuickPlanOpen(false);
+    setSelection({ type: "place", item: place });
+    setMobileSelectionOpen(true);
+    if (mapRef.current) frameUrbanPlace(mapRef.current,place,perspectiveRef.current);
+  }, []);
 
   useEffect(() => {
     if (!accessToken || !mapContainerRef.current || venues.length + places.length === 0) return;
@@ -888,10 +930,16 @@ export function VenuesMap({
           attributionControl: false,
         });
         mapRef.current = map;
+        let loaded = false;
+        if (cityGuide) map.on("error", event => {
+          if (!loaded && !map.getStyle()?.layers && !("sourceId" in event)) setMapFailed(true);
+        });
         map.addControl(new mapboxgl.default.NavigationControl({ showCompass: guidedDiscoveryStandalone }), guidedDiscoveryStandalone ? "top-right" : "bottom-right");
         map.addControl(new mapboxgl.default.AttributionControl({ compact: true }), "bottom-right");
         map.once("load", () => {
           if (cancelled) return;
+          loaded = true;
+          setMapFailed(false);
           applyPickyaloMapStyle(map, guidedDiscoveryStandalone);
           map.addSource(placeAreasSourceId, {
             type: "geojson",
@@ -998,6 +1046,11 @@ export function VenuesMap({
             const placeId = event.features?.[0]?.properties?.id;
             const place = places.find((candidate) => candidate.id === placeId);
             if (!place) return;
+            if (cityGuide) {
+              if (map.getLayer("pickyalo-urban-places-clusters") && map.queryRenderedFeatures(event.point,{layers:["pickyalo-urban-places-clusters"]}).length) return;
+              pickUrbanPlace(place);
+              return;
+            }
             setTransitStopName(null);
             setQuickPlanOpen(false);
             setSelection({ type: "place", item: place });
@@ -1005,10 +1058,11 @@ export function VenuesMap({
             map.flyTo({
               center: [place.longitude, place.latitude],
               zoom: Math.max(map.getZoom(), 16),
-              essential: true,
+              essential: !cityGuide,
             });
           });
           map.on("click", (event) => {
+            if (!discoverTransitStops && !initialTransitLine) return;
             const radius = 12;
             const features = map.queryRenderedFeatures([
               [event.point.x - radius, event.point.y - radius],
@@ -1031,9 +1085,23 @@ export function VenuesMap({
             points.forEach((point) => bounds.extend(point));
             map.fitBounds(bounds, { padding: 90, maxZoom: 14.5, duration: 0 });
           }
+          if (cityGuide) {
+            // Centre the opening frame on the published city, keeping outlying places in the explorer.
+            map.jumpTo({center:initialCenter,zoom:map.getContainer().clientWidth < 720 ? 13.65 : 14.15,pitch:24,bearing:-12});
+            urbanSource.current = mountUrbanPlaces(map, place => {
+              const el = createPlaceMarkerElement(place, false, true);
+              el.classList.add("urban-marker");
+              el.dataset.group = place.planRole;
+              el.dataset.label = place.name;
+              el.setAttribute("aria-label", "Ver "+place.name);
+              el.onclick = () => pickUrbanPlace(place);
+              return new mapboxgl.default.Marker({element:el,anchor:"center"}).setLngLat([place.longitude,place.latitude]).addTo(map);
+            }, removeMapMarker);
+          }
           setMapReady(true);
         });
       } catch {
+        if (cityGuide) setMapFailed(true);
         setLocationMessage("No se ha podido cargar el mapa.");
       }
     }
@@ -1046,13 +1114,15 @@ export function VenuesMap({
       transitMarkersRef.current = [];
       userMarkerRef.current?.remove();
       userMarkerRef.current = null;
+      urbanSource.current?.destroy();
+      urbanSource.current = null;
       mapRef.current?.remove();
       mapRef.current = null;
       cityViewReturnRef.current = null;
       setIsCityView(false);
       setMapReady(false);
     };
-  }, [accessToken, guidedDiscovery, guidedDiscoveryStandalone, initialCenter, places, venues]);
+  }, [accessToken, cityGuide, discoverTransitStops, guidedDiscovery, guidedDiscoveryStandalone, initialCenter, initialTransitLine, pickUrbanPlace, places, venues]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -1067,7 +1137,7 @@ export function VenuesMap({
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!mapReady || !map) return;
+    if ((!discoverTransitStops && !initialTransitLine) || !mapReady || !map) return;
 
     let cancelled = false;
     let refreshMarkers: (() => void) | null = null;
@@ -1129,7 +1199,7 @@ export function VenuesMap({
       if (refreshMarkers) map.off("idle", refreshMarkers);
       clearTransitMarkers();
     };
-  }, [mapReady]);
+  }, [discoverTransitStops, initialTransitLine, mapReady]);
 
   useEffect(() => {
     if (!initialTransitLine) return;
@@ -1335,6 +1405,8 @@ export function VenuesMap({
     if (!mapReady || !map) return;
     const satellite = mapView === "satellite";
     applyPickyaloMapStyle(map, mapView === "game" || guidedDiscoveryStandalone, mapView === "period");
+    if (cityGuide) paintUrbanAtlas(map,night);
+    if (cityGuide && direction) paintUrbanDirection(map, direction, night);
     function onSatelliteError(event: { error: Error; sourceId?: string }) {
       if (event.sourceId !== satelliteSourceId) return;
       setSatelliteMessage("No se pudo cargar la vista satélite. Puedes volver a intentarlo.");
@@ -1370,15 +1442,20 @@ export function VenuesMap({
       }
       for (const layerId of [placeAreasLineLayerId, discoveryAreaLineLayerId]) {
         if (map.getLayer(layerId)) {
-          map.setPaintProperty(layerId, "line-color", satellite ? "#FDE3AD" : "#741314");
+          map.setPaintProperty(layerId, "line-color", satellite || (cityGuide && night) ? "#F0C79B" : "#741314");
         }
+      }
+      if (direction && !satellite && map.getLayer(placeAreasFillLayerId)) {
+        const greenArea = ["in", ["get", "category"], ["literal", ["park", "playground", "sports"]]];
+        map.setPaintProperty(placeAreasFillLayerId, "fill-color", ["case", greenArea, night ? "#527569" : "#7f9e77", night ? "#cea2b0" : "#915065"]);
+        map.setPaintProperty(placeAreasLineLayerId, "line-color", ["case", greenArea, night ? "#79988a" : "#69856c", night ? "#be93a0" : "#946171"]);
       }
     } catch {
       setSatelliteMessage("No se pudo cargar la vista satélite. Puedes volver a intentarlo.");
       setMapView("map");
     }
     return () => { map.off("error", onSatelliteError); };
-  }, [mapReady, mapView, guidedDiscoveryStandalone]);
+  }, [cityGuide, direction, night, mapReady, mapView, guidedDiscoveryStandalone]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -1396,13 +1473,13 @@ export function VenuesMap({
         type: "raster-dem", url: "mapbox://mapbox.mapbox-terrain-dem-v1", tileSize: 512, maxzoom: 14,
       });
       map.setTerrain(terrain ? { source: sourceId, exaggeration: 1 } : null);
-      if (mapView !== "city") map.easeTo({ pitch: terrain ? 45 : 0, duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 600 });
+      if (!cityGuide && mapView !== "city") map.easeTo({ pitch: terrain ? 45 : 0, duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 600 });
     } catch {
       map.setTerrain(null);
       setSatelliteMessage("El relieve no está disponible. Puedes seguir usando el mapa.");
     }
     return () => { map.off("error", onTerrainError); };
-  }, [mapReady, mapView]);
+  }, [cityGuide, mapReady, mapView]);
 
   useEffect(() => {
     if (!mapReady || !mapRef.current) return;
@@ -1535,6 +1612,7 @@ export function VenuesMap({
   useEffect(() => {
     if (!mapReady || !mapRef.current) return;
     let cancelled = false;
+    if (cityGuide) return;
     let removeZoomListener: (() => void) | null = null;
     markersRef.current.forEach(removeMapMarker);
     markersRef.current = [];
@@ -1566,7 +1644,7 @@ export function VenuesMap({
           setQuickPlanOpen(false);
           setSelection({ type: "venue", item: venue });
           setMobileSelectionOpen(true);
-          map.flyTo({ center: markerCoordinates, zoom: Math.max(map.getZoom(), 15), essential: true });
+          map.flyTo({ center: markerCoordinates, zoom: Math.max(map.getZoom(), 15), essential: !cityGuide });
         });
         markers.push(
           new mapboxgl.default.Marker({ element, anchor: "bottom", offset: [0, -7] })
@@ -1596,7 +1674,7 @@ export function VenuesMap({
           setQuickPlanOpen(false);
           setSelection({ type: "place", item: place });
           setMobileSelectionOpen(true);
-          map.flyTo({ center: [place.longitude, place.latitude], zoom: Math.max(map.getZoom(), 16), essential: true });
+          map.flyTo({ center: [place.longitude, place.latitude], zoom: Math.max(map.getZoom(), 16), essential: !cityGuide });
         });
         markers.push(
           new mapboxgl.default.Marker({ element, anchor: "bottom", offset: [0, -7] })
@@ -1617,7 +1695,19 @@ export function VenuesMap({
       markersRef.current.forEach(removeMapMarker);
       markersRef.current = [];
     };
-  }, [demoMode, filter, guidedDiscoveryStandalone, mapReady, nearbyPointMeta, places, quickPlanPointMeta, selection, venues, visiblePlaces, visibleVenues]);
+  }, [cityGuide, demoMode, filter, guidedDiscoveryStandalone, mapReady, nearbyPointMeta, places, quickPlanPointMeta, selection, venues, visiblePlaces, visibleVenues]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !cityGuide) return;
+    if (map.getLayer("pickyalo-urban-buildings")) map.setLayoutProperty("pickyalo-urban-buildings","visibility",perspective && mapView !== "satellite" ? "visible" : "none");
+    if (perspectiveRef.current === perspective) return;
+    perspectiveRef.current = perspective;
+    map.easeTo({pitch:perspective ? 38 : 0, duration:window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 480});
+  }, [cityGuide,mapReady,mapView,perspective]);
+
+  useEffect(() => { if (mapReady) urbanSource.current?.update(visiblePlaces); }, [mapReady, visiblePlaces]);
+  useEffect(() => { if (mapReady) urbanSource.current?.select(selection?.item.id); }, [mapReady, selection]);
 
   useEffect(() => {
     if (!mapReady || !mapRef.current || !userLocation) return;
@@ -1636,7 +1726,7 @@ export function VenuesMap({
         mapRef.current?.flyTo({
           center: [userLocation.longitude, userLocation.latitude],
           zoom: Math.max(mapRef.current.getZoom(), 15),
-          essential: true,
+          essential: !cityGuide,
         });
       });
       userMarkerRef.current = new mapboxgl.default.Marker({ element, anchor: "center" })
@@ -1644,7 +1734,7 @@ export function VenuesMap({
         .addTo(mapRef.current);
     });
     return () => { cancelled = true; };
-  }, [mapReady, userLocation]);
+  }, [cityGuide, mapReady, userLocation]);
 
   useEffect(() => {
     if (
@@ -1665,6 +1755,27 @@ export function VenuesMap({
     });
   }, [initialPlaceSlug, initialTransitLine, mapReady, userLocation]);
 
+  const locateUser = useCallback(async (intent: "center" | "nearby" | "plan" = "center") => {
+    setLocating(true);
+    setLocationMessage(null);
+    try {
+      const location = await requestUserLocation();
+      setUserLocation(location);
+      if (intent === "nearby") setFilter("nearby");
+      if (intent === "plan") {
+        setFilter("all");
+        setQuickPlanOpen(true);
+      }
+      mapRef.current?.flyTo({ center: [location.longitude, location.latitude], zoom: 15, essential: !cityGuide });
+      setLocationMessage("Ubicación aproximada encontrada.");
+    } catch (error) {
+      setLocationMessage(getUserLocationErrorMessage(error));
+      setManualLocationOpen(true);
+    } finally {
+      setLocating(false);
+    }
+  }, [cityGuide]);
+
   useEffect(() => {
     if (!autoLocate || !mapReady || autoLocateHandledRef.current) return;
     autoLocateHandledRef.current = true;
@@ -1675,13 +1786,13 @@ export function VenuesMap({
       mapRef.current?.flyTo({
         center: [savedLocation.longitude, savedLocation.latitude],
         zoom: 15,
-        essential: true,
+        essential: !cityGuide,
       });
       return;
     }
 
     void locateUser();
-  }, [autoLocate, mapReady]);
+  }, [autoLocate, cityGuide, locateUser, mapReady]);
 
   useEffect(() => {
     if (!mapReady || !mapRef.current || !initialPlaceSlug || initialPlaceHandledRef.current) return;
@@ -1689,14 +1800,15 @@ export function VenuesMap({
     const placeBySlug = place ?? places.find((candidate) => normalizePlaceName(candidate.name) === normalizePlaceName(initialPlaceSlug));
     if (!placeBySlug) return;
     initialPlaceHandledRef.current = true;
+    if (cityGuide) { pickUrbanPlace(placeBySlug); return; }
     setSelection({ type: "place", item: placeBySlug });
     setMobileSelectionOpen(true);
     mapRef.current.flyTo({
       center: [placeBySlug.longitude, placeBySlug.latitude],
       zoom: Math.max(mapRef.current.getZoom(), 16),
-      essential: true,
+      essential: !cityGuide,
     });
-  }, [initialPlaceSlug, mapReady, places]);
+  }, [cityGuide, initialPlaceSlug, mapReady, pickUrbanPlace, places]);
 
   useEffect(() => {
     if (!quickPlanOpen || !quickPlan || !planningOrigin || !mapRef.current) return;
@@ -1718,26 +1830,6 @@ export function VenuesMap({
     );
   }, [planningOrigin, quickPlan, quickPlanOpen]);
 
-  async function locateUser(intent: "center" | "nearby" | "plan" = "center") {
-    setLocating(true);
-    setLocationMessage(null);
-    try {
-      const location = await requestUserLocation();
-      setUserLocation(location);
-      if (intent === "nearby") setFilter("nearby");
-      if (intent === "plan") {
-        setFilter("all");
-        setQuickPlanOpen(true);
-      }
-      mapRef.current?.flyTo({ center: [location.longitude, location.latitude], zoom: 15, essential: true });
-      setLocationMessage("Ubicación aproximada encontrada.");
-    } catch (error) {
-      setLocationMessage(getUserLocationErrorMessage(error));
-      setManualLocationOpen(true);
-    } finally {
-      setLocating(false);
-    }
-  }
 
   function focusUserLocation() {
     if (!userLocation) {
@@ -1747,7 +1839,7 @@ export function VenuesMap({
     mapRef.current?.flyTo({
       center: [userLocation.longitude, userLocation.latitude],
       zoom: Math.max(mapRef.current.getZoom(), 15),
-      essential: true,
+      essential: !cityGuide,
     });
   }
 
@@ -1825,6 +1917,7 @@ export function VenuesMap({
   }
 
   function selectMapFilter(nextFilter: MapFilter) {
+    if (cityGuide) setSelection(null);
     setQuickPlanOpen(false);
     setMobileSelectionOpen(false);
     setImmersiveFiltersOpen(false);
@@ -1838,7 +1931,7 @@ export function VenuesMap({
       mapRef.current?.flyTo({
         center: [userLocation.longitude, userLocation.latitude],
         zoom: Math.max(mapRef.current.getZoom(), 15),
-        essential: true,
+        essential: !cityGuide,
       });
     }
   }
@@ -1883,7 +1976,7 @@ export function VenuesMap({
     mapRef.current?.flyTo({
       center: [selected.longitude, selected.latitude],
       zoom: Math.max(mapRef.current.getZoom(), result.type === "venue" ? 15 : 16),
-      essential: true,
+      essential: !cityGuide,
     });
   }
 
@@ -1936,9 +2029,9 @@ export function VenuesMap({
   }, [openPlace, venues]);
 
   return (
-    <main className={`min-h-screen bg-[#FFF7E8] text-[#381932] ${guidedDiscoveryStandalone ? "px-2 pb-2 pt-3 sm:px-4 sm:pb-4" : `px-3 pb-8 sm:px-6 lg:px-10 ${withSiteHeader ? "pt-8 sm:pt-10" : "pt-24 sm:pt-28"}`}`}>
+    <main data-night={cityGuide ? night : undefined} className={`min-h-screen bg-[#FFF7E8] text-[#381932] ${cityGuide ? urban.page : ""} ${guidedDiscoveryStandalone ? "px-2 pb-2 pt-3 sm:px-4 sm:pb-4" : `px-3 pb-8 sm:px-6 lg:px-10 ${withSiteHeader ? "pt-8 sm:pt-10" : "pt-24 sm:pt-28"}`}`}>
       <section className={`mx-auto w-full ${guidedDiscoveryStandalone ? "max-w-[100rem]" : "max-w-7xl"}`}>
-        {!guidedDiscoveryStandalone ? (
+        {!cityGuide && !guidedDiscoveryStandalone ? (
           <>
         <WeatherMapHero
           weather={weather}
@@ -1983,14 +2076,14 @@ export function VenuesMap({
           </>
         ) : null}
 
-        {locationMessage ? <p className="mt-2 text-sm text-[#741314]" role="status">{locationMessage}</p> : null}
+        {locationMessage && !cityGuide ? <p className="mt-2 text-sm text-[#741314]" role="status">{locationMessage}</p> : null}
 
         {!accessToken ? (
-          <EmptyMapState title="Falta configurar Mapbox" description="Añade NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN para activar el mapa." />
+          <EmptyMapState title="Mapa no disponible" description={cityGuide ? "Puedes consultar los lugares en la lista de abajo." : "La cartografía no está disponible en este momento."} />
         ) : !hasContent ? (
           <EmptyMapState title="El mapa está listo" description="Los lugares aparecerán cuando se publiquen desde el panel." />
         ) : (
-          <div className={`relative ${guidedDiscoveryStandalone ? "mt-0" : "mt-4"}`}>
+          <div className={`relative ${guidedDiscoveryStandalone || cityGuide ? "mt-0" : "mt-4"}`}>
             <div
               data-city-view={isCityView ? "true" : "false"}
               className={`pickyalo-map-viewport overflow-hidden bg-[#eadfca] transition-[border-radius] duration-200 ${
@@ -2004,7 +2097,21 @@ export function VenuesMap({
               <div className="absolute inset-0 z-[1]">
                 <div ref={mapContainerRef} className="h-full w-full" />
               </div>
-              <div
+              {cityGuide && <UrbanHud
+                direction={direction}
+                city={places[0]?.city.name ?? "Talavera de la Reina"} places={visiblePlaces} categories={availableCategories}
+                hasStories={hasExplorePoints} filter={filter} onFilter={selectMapFilter}
+                selected={selection?.type === "place" ? selection.item : null} onPick={pickUrbanPlace}
+                onClose={()=>{setSelection(null);setMobileSelectionOpen(false);}}
+                onRead={()=>{if(selection?.type==="place") setOpenPlace(selection.item);}}
+                locate={focusUserLocation} locating={locating} satellite={mapView==="satellite"}
+                onSatellite={()=>{setSatelliteMessage(null);setMapView(mapView==="satellite"?"map":"satellite");}}
+                perspective={perspective} onPerspective={()=>setPerspective(value=>!value)} night={night} onNight={()=>setNightOverride(!night)} expanded={isImmersive}
+                onExpand={toggleImmersiveMap} ready={mapReady} message={satelliteMessage || locationMessage}
+                routeActive={Boolean(activeTransitRoute)}/>
+              }
+              {!cityGuide && <>
+              {(!cityGuide || isImmersive) && <div
                 className={`pointer-events-none absolute left-3 z-[3] flex items-center gap-2 rounded-full border border-[#741314] bg-[#FFF7E8]/90 px-3 py-2 text-[11px] font-bold text-[#741314] shadow-[0_10px_28px_rgba(56,25,50,0.12)] backdrop-blur-md sm:left-4 ${
                   isImmersive ? "top-[4.15rem] sm:top-[4.4rem]" : "top-3 sm:top-4"
                 }`}
@@ -2017,8 +2124,8 @@ export function VenuesMap({
                       ? `${visibleVenues.length + visiblePlaces.length} ${visibleVenues.length + visiblePlaces.length === 1 ? "punto visible" : "puntos visibles"}`
                       : "Elige qué quieres encontrar"
                   : `${activeFilterLabel} · ${visibleVenues.length + visiblePlaces.length} puntos visibles`}
-              </div>
-              <div className={`pickyalo-map-view-switch absolute left-3 z-[6] max-w-[calc(100%-5rem)] sm:left-4 ${isImmersive ? "top-[7rem] sm:top-[7.3rem]" : "top-[3.9rem] sm:top-[4.2rem]"}`}>
+              </div>}
+              <div className={`pickyalo-map-view-switch absolute left-3 z-[6] max-w-[calc(100%-5rem)] sm:left-4 ${isImmersive ? "top-[7rem] sm:top-[7.3rem]" : cityGuide ? "top-3 sm:top-4" : "top-[3.9rem] sm:top-[4.2rem]"}`}>
                 <div role="group" aria-label="Vista del mapa" className="inline-flex items-center gap-1 rounded-[.8rem] border border-[#741314] bg-[#FFF7E8] p-1 text-[#741314] shadow-sm">
                   <label className="flex min-h-11 items-center gap-2 px-2 text-xs font-semibold">
                     <MapIcon size={16} aria-hidden="true" />
@@ -2037,9 +2144,11 @@ export function VenuesMap({
                     >
                       <option value="map">Mapa</option>
                       <option value="satellite">Satélite</option>
+                      {!cityGuide && <>
                       <option value="game">Videojuego</option>
                       <option value="period">Época</option>
                       <option value="city">Ciudad</option>
+                      </>}
                     </select>
                   </label>
                   <button
@@ -2137,6 +2246,7 @@ export function VenuesMap({
                 <LocateFixed className="h-4 w-4" aria-hidden="true" />
                 <span>{locating ? "Buscando…" : userLocation ? "Volver a mí" : "Empezar aquí"}</span>
               </button>
+              </>}
               {activeTransitRoute ? (
                 <aside className="pickyalo-transit-route-card absolute inset-x-3 bottom-3 z-[9] rounded-[1.15rem] border border-[#741314]/20 bg-[#FFF7E8]/95 p-3.5 text-[#24110E] shadow-[0_20px_60px_rgba(36,17,14,.28)] backdrop-blur-xl sm:bottom-4 sm:left-4 sm:right-auto sm:w-[24rem]">
                   <div className="flex items-start gap-3">
@@ -2215,7 +2325,7 @@ export function VenuesMap({
                   ) : null}
                 </aside>
               ) : null}
-              {!guidedDiscovery && !guidedPanelOpen ? (
+              {!cityGuide && !guidedDiscovery && !guidedPanelOpen ? (
                 <div className="pointer-events-none absolute bottom-3 left-3 z-[3] hidden max-w-[15rem] rounded-xl border border-[#741314]/10 bg-[#FFF7E8]/88 px-3 py-2 text-[11px] leading-4 text-[#381932]/68 shadow-[0_10px_28px_rgba(56,25,50,0.1)] backdrop-blur-md sm:block">
                   Toca un icono para descubrir el lugar y calcular cómo llegar.
                 </div>
@@ -2236,7 +2346,7 @@ export function VenuesMap({
               {!mapReady ? (
                 <div className="absolute inset-0 z-[2] grid place-items-center bg-[#FFF7E8]/70 text-sm font-semibold text-[#741314]">Preparando el mapa...</div>
               ) : null}
-              {!guidedPanelOpen && !mobileSelectionOpen && !quickPlanOpen && !guidedDiscovery ? (
+              {!guidedPanelOpen && !mobileSelectionOpen && !quickPlanOpen && !guidedDiscovery && !cityGuide ? (
                 <div className="pointer-events-none absolute inset-x-3 bottom-3 z-[4] flex justify-center md:hidden">
                   <p className="rounded-full border border-[#741314] bg-[#FFF7E8]/94 px-3.5 py-2 text-center text-[11px] font-semibold text-[#381932] shadow-[0_12px_32px_rgba(56,25,50,0.14)] backdrop-blur-md">
                     Toca un punto para ver sus datos
@@ -2269,7 +2379,7 @@ export function VenuesMap({
                   }}
                 />
               ) : null}
-              {mobileSelectionOpen && selection && !quickPlanOpen ? (
+              {!cityGuide && mobileSelectionOpen && selection && !quickPlanOpen ? (
                 <>
                   <aside
                     ref={mobileSelectionRef}
@@ -2279,7 +2389,7 @@ export function VenuesMap({
                       type="button"
                       onClick={() => {
                         setMobileSelectionOpen(false);
-                        if (guidedDiscovery) setSelection(null);
+                        if (guidedDiscovery || cityGuide) setSelection(null);
                       }}
                       className="pickyalo-light-control absolute right-2.5 top-2.5 grid h-8 w-8 place-items-center rounded-full border border-[#741314]/12 bg-white/70 text-[#741314]"
                       aria-label="Cerrar información del punto"
@@ -2313,9 +2423,9 @@ export function VenuesMap({
                   onClose={() => setQuickPlanOpen(false)}
                 />
               ) : null}
-              {!quickPlanOpen && (!guidedDiscovery || selection) ? (
+              {!cityGuide && !quickPlanOpen && (!guidedDiscovery || selection) ? (
                 <aside className="absolute bottom-4 right-4 z-[8] hidden w-[min(22rem,calc(100%-2rem))] rounded-[1.25rem] border border-[#741314]/12 bg-[#FFF7E8]/95 p-5 shadow-[0_22px_65px_rgba(56,25,50,0.2)] backdrop-blur-xl md:block">
-                  {guidedDiscovery && selection ? (
+                  {(guidedDiscovery || cityGuide) && selection ? (
                     <button
                       type="button"
                       onClick={() => {
@@ -2341,6 +2451,18 @@ export function VenuesMap({
 
           </div>
         )}
+        {cityGuide && (!accessToken || mapFailed || !hasContent) && <section id="mapa-lista" className={`${styles.directory} ${urban.fallback}`} aria-labelledby="mapa-lista-heading">
+          <h2 id="mapa-lista-heading">En este mapa</h2>
+          <details key={filter} open>
+            <summary>{visiblePlaces.length} {visiblePlaces.length === 1 ? "lugar" : "lugares"} · {activeFilterLabel}</summary>
+            {visiblePlaces.map(place => <button key={place.id} type="button" onClick={() => setOpenPlace(place)}>
+              <span className={styles.glyph}><PlaceGlyph place={place} /></span>
+              <span><strong>{place.name}</strong><small>{getMapPlaceCategory(place.category, categories).label}</small></span>
+              <ArrowUpRight size={17} aria-hidden="true" />
+            </button>)}
+          </details>
+          {!visiblePlaces.length && <p role="status">No hay lugares para esta selección. {filter !== "all" && <button type="button" onClick={() => selectMapFilter("all")}>Ver todos</button>}</p>}
+        </section>}
       </section>
 
       <style jsx global>{`
@@ -2354,7 +2476,8 @@ export function VenuesMap({
         .pickyalo-map-marker--venue img { width:calc(var(--marker-size) - 9px); height:calc(var(--marker-size) - 9px); border-radius:999px; object-fit:contain; image-rendering:auto; pointer-events:none; user-select:none; }
         .pickyalo-map-marker--place svg { width:23px; height:23px; }
         .pickyalo-map-marker--landmark { --marker-stroke:#a96b13; overflow:visible; border:2px solid var(--marker-stroke); border-radius:999px; background:var(--marker-fill); box-shadow:0 10px 24px rgba(36,17,14,.22); }
-        .pickyalo-map-marker--landmark > img { width:100%; height:100%; border-radius:999px; object-fit:cover; pointer-events:none; user-select:none; }
+        .pickyalo-map-marker-photo { position:absolute; inset:0; overflow:hidden; border-radius:inherit; pointer-events:none; }
+        .pickyalo-map-marker-photo > img { display:block; width:100%; height:100%; object-fit:cover; pointer-events:none; user-select:none; }
         .pickyalo-map-marker-icon { position:absolute; right:-4px; bottom:-4px; display:grid; width:20px; height:20px; place-items:center; border:1px solid #FFF7E8; border-radius:999px; background:#741314; color:#FFF7E8; box-shadow:0 4px 10px rgba(56,25,50,.2); }
         .pickyalo-map-marker-icon svg { width:13px!important; height:13px!important; }
         .pickyalo-map-marker--image-fallback .pickyalo-map-marker-icon { position:static; width:auto; height:auto; border:0; background:transparent; box-shadow:none; }
@@ -2406,7 +2529,11 @@ export function VenuesMap({
         @keyframes pickyalo-user-location-pulse { 0% { opacity:.78; transform:scale(.72); } 72%,100% { opacity:0; transform:scale(1.42); } }
         @media (prefers-reduced-motion: reduce) { .pickyalo-map-marker,.pickyalo-transit-lines-marker { transition:none; } .pickyalo-map-marker.is-active,.pickyalo-map-selection-sheet,.pickyalo-map-filter-panel,.pickyalo-weather-precipitation > span,.pickyalo-map-user-marker__pulse { animation:none; } }
       `}</style>
-      {openPlace ? (
+      {openPlace && cityGuide && (openPlace.category === "mural" || openPlace.category === "monument" || openPlace.explore) ? (
+        <UrbanExhibit key={openPlace.id} place={openPlace} places={places} night={night}
+          category={getMapPlaceCategory(openPlace.category,categories).label} distance={openPlaceDistance}
+          onRead={setOpenPlace} onClose={()=>setOpenPlace(null)}/>
+      ) : openPlace ? (
         <PlacePost
           place={openPlace}
           category={getMapPlaceCategory(openPlace.category, categories)}
@@ -2435,7 +2562,7 @@ export function VenuesMap({
             mapRef.current?.flyTo({
               center: [location.longitude, location.latitude],
               zoom: 15,
-              essential: true,
+              essential: !cityGuide,
             });
           }}
         />

@@ -1,5 +1,6 @@
 "use client";
 
+import { canTrackAnalytics } from "@/lib/analytics/analytics-privacy";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
@@ -28,17 +29,17 @@ export function PostHogPageView() {
   }, []);
 
   useEffect(() => {
-    if (consent !== "accepted" || isInternalPath(pathname)) return;
+    if (consent !== "accepted" || !canTrackAnalytics(window.location)) return;
 
     captureAnalyticsAttribution();
 
-    const pageSignature = `${pathname}${window.location.search}`;
+    const pageSignature = `${pathname}`;
     if (lastPageView.current === pageSignature) return;
     lastPageView.current = pageSignature;
 
     const screen = getScreenContext(pathname);
     capturePageView({
-      $current_url: window.location.href,
+      $current_url: window.location.origin + pathname,
       $pathname: pathname,
       ...screen,
     });
@@ -85,14 +86,4 @@ function getScreenContext(pathname: string) {
     return { screen_name: "verificacion", screen_group: "trust" };
   }
   return { screen_name: "otra", screen_group: "public" };
-}
-
-function isInternalPath(pathname: string) {
-  return (
-    pathname.startsWith("/panel") ||
-    pathname.startsWith("/manage") ||
-    pathname.startsWith("/demo") ||
-    pathname.startsWith("/api") ||
-    pathname.startsWith("/_next")
-  );
 }

@@ -1,0 +1,358 @@
+.manager,
+.share {
+  min-height: 100svh;
+  padding: clamp(var(--space-5), 4vw, var(--space-12))
+    max(var(--space-5), calc((100% - 68rem) / 2))
+    var(--space-16);
+  color: var(--text-primary);
+  background: var(--bg-surface-strong);
+  font-family: var(--font-body);
+}
+
+.share {
+  padding-inline: max(var(--space-5), calc((100% - 60rem) / 2));
+}
+
+.header {
+  display: grid;
+  gap: var(--space-3);
+  padding-block-end: clamp(var(--space-5), 3vw, var(--space-8));
+  margin-bottom: clamp(var(--space-6), 4vw, var(--space-10));
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.header a,
+.secondary {
+  display: inline-flex;
+  width: fit-content;
+  min-height: var(--control-min);
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--brand-accent);
+  font-weight: 650;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: .25em;
+}
+
+.header p {
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.header h1,
+.cardName strong {
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+
+.header h1 {
+  font-size: var(--type-display);
+  line-height: var(--leading-display);
+  letter-spacing: .005em;
+  color: var(--brand-accent);
+}
+
+.editor,
+.shareBody,
+.shareActions,
+.preview,
+.form,
+.wallet,
+.shareActions section {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+}
+
+.editor,
+.shareBody,
+.shareActions {
+  gap: var(--space-8);
+}
+
+.editor {
+  grid-template-areas: "preview" "form" "wallet";
+}
+
+.preview { grid-area: preview; gap: var(--space-3); }
+.form { grid-area: form; gap: var(--space-5); }
+.wallet { grid-area: wallet; gap: var(--space-3); }
+.preview .secondary { justify-self: end; }
+.shareActions section { gap: var(--space-2); }
+
+.editor h2,
+.share h2 {
+  font-size: var(--type-title);
+  font-weight: 650;
+  line-height: var(--leading-title);
+  letter-spacing: -.025em;
+}
+
+.share h2 { margin-bottom: var(--space-2); }
+
+.headingRow,
+.formFooter,
+.walletState div,
+.contactRow,
+.primary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+}
+
+/* The face and its printed signature stay together in the editor and public view. */
+.cardVisual {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(2.5rem, 12%, 4.25rem);
+  width: 100%;
+  min-width: 0;
+  color: var(--brand-cream);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+
+.cardFace {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-6);
+  min-height: max(12rem, 59cqi);
+  padding: clamp(var(--space-5), 5.3cqi, var(--space-8));
+}
+
+.brandLine,
+.cardName {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.brandLine span {
+  font-size: .75rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.brandLine b {
+  font-size: var(--type-body);
+  font-weight: 550;
+  line-height: 1.35;
+}
+
+.cardName strong {
+  font-size: clamp(1.75rem, 8.5cqi, 3rem);
+  line-height: 1.04;
+  letter-spacing: .005em;
+}
+
+.cardName span {
+  font-size: var(--type-body);
+  line-height: 1.4;
+}
+
+.signature {
+  position: relative;
+  border-inline-start: 1px dashed currentColor;
+}
+
+.signature img {
+  position: absolute;
+  width: clamp(5rem, 23cqi, 7.5rem);
+  height: auto;
+  max-width: none;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-90deg);
+}
+
+.walletState { border-top: 1px solid var(--border-subtle); }
+
+.walletState div,
+.contactRow {
+  min-height: var(--control-min);
+  padding-block: var(--space-2);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.walletState dd,
+.contactRow span,
+.feedback,
+.fieldLabel small {
+  color: var(--text-secondary);
+  font-size: var(--type-small);
+  font-weight: 450;
+}
+
+.fields,
+.colors,
+.field {
+  display: grid;
+  min-width: 0;
+}
+
+.fields { gap: var(--space-4); }
+.field { gap: var(--space-1); align-content: start; }
+
+.field,
+.colors legend,
+.publish {
+  font-size: var(--type-body);
+  font-weight: 600;
+}
+
+.fieldLabel,
+.publish {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.field input {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control-min);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--text-muted);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-strong);
+  color: var(--text-primary);
+  font-size: 1rem;
+  font-weight: 450;
+}
+
+.colors legend { margin-bottom: var(--space-2); }
+
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(6.75rem, 100%), 1fr));
+  gap: var(--space-2);
+}
+
+.swatches label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: var(--control-min);
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border: 1px solid var(--text-muted);
+  border-radius: var(--radius-sm);
+  font-size: var(--type-small);
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.swatches input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.swatch {
+  flex: 0 0 1rem;
+  height: 1rem;
+  border: 1px solid var(--text-muted);
+  border-radius: 50%;
+}
+
+.colorCheck { visibility: hidden; margin-inline-start: auto; }
+.swatches label:has(input:checked) { border-color: var(--brand-accent); background: var(--brand-accent-soft); }
+.swatches input:checked ~ .colorCheck { visibility: visible; color: var(--brand-accent); }
+
+.publish {
+  min-height: var(--control-min);
+  align-items: center;
+  cursor: pointer;
+}
+
+.publish input {
+  width: 1.125rem;
+  height: 1.125rem;
+  flex-shrink: 0;
+  accent-color: var(--brand-accent);
+}
+
+.formFooter {
+  justify-content: flex-start;
+  padding-block-start: var(--space-4);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.save,
+.sync { width: fit-content; box-shadow: none; }
+
+.feedback[data-error="true"] { color: var(--text-primary); font-weight: 650; }
+
+.primary,
+.contactRow {
+  min-height: var(--control-min);
+  font-weight: 650;
+}
+
+.primary {
+  border-radius: var(--radius-sm);
+  background: var(--cta-primary-bg);
+  color: var(--cta-primary-text);
+  padding: var(--space-3) var(--space-4);
+}
+
+.contactRow {
+  color: var(--brand-accent);
+  text-decoration: underline;
+  text-underline-offset: .22em;
+}
+
+.contactRow span { font-variant-numeric: tabular-nums; }
+
+.manager :is(a, button, input):focus-visible,
+.share a:focus-visible,
+.swatches label:has(input:focus-visible) {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: 3px;
+}
+
+@media (hover: hover) {
+  .primary:hover { background: var(--cta-primary-hover); }
+  .contactRow:hover, .secondary:hover, .header a:hover { text-decoration-thickness: 2px; }
+  .swatches label:has(input:not(:disabled)):hover { background: var(--brand-accent-soft); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .primary, .swatches label {
+    transition: background-color var(--motion-fast) var(--motion-ease);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .save, .sync { transition: none; }
+}
+
+@media (min-width: 36rem) {
+  .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fields > :nth-child(n + 3) { grid-column: 1 / -1; }
+  .manager .header { grid-template-columns: 1fr minmax(0, auto); align-items: baseline; }
+  .manager .header a { grid-column: 1 / -1; }
+}
+
+@media (min-width: 52rem) {
+  .editor, .shareBody { align-items: start; column-gap: clamp(var(--space-8), 5vw, var(--space-16)); }
+  .editor {
+    grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+    grid-template-areas: "preview form" "wallet form";
+    grid-template-rows: auto 1fr;
+  }
+  .form {
+    border-left: 1px solid var(--border-subtle);
+    padding-inline-start: clamp(var(--space-8), 4vw, var(--space-12));
+  }
+  .shareBody { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
+}

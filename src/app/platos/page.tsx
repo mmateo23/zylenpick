@@ -4,10 +4,10 @@ import { getActiveSiteChips } from "@/features/chips/services/site-chips-service
 import { getSiteFunnelSettings } from "@/features/funnel/services/site-funnel-service";
 import { getSiteMediaAssetMap } from "@/features/site-media/services/site-media-service";
 import { getMenuItemDisplayImage } from "@/features/venues/menu-item-media";
-import { getHomeShowcase, getVenuesByCitySlug } from "@/features/venues/services/venues-service";
+import { getHomeShowcase, getVenuesByCitySlug, ShowcaseTransportError } from "@/features/venues/services/venues-service";
 import { getPublishedExploreMapEntries } from "@/features/explore/services/explore-service";
 import { getSiteDesignConfig } from "@/features/design/services/site-design-service";
-import { discoverySources, resolveDiscoveryShots } from "@/features/discovery/discovery-content";
+import { discoverySources, resolveDiscoveryShots, venueHref } from "@/features/discovery/discovery-content";
 import { emptyDiscovery } from "@/features/discovery/discovery-config";
 import type { HomeShowcaseItem } from "@/features/venues/types";
 import { resolveVenueCoordinates } from "@/features/venues/venue-meta";
@@ -42,10 +42,13 @@ function dedupeItems(items: HomeShowcaseItem[]) {
   return dedupedItems;
 }
 
-export default async function DishesPage() {
+export default async function DishesPage({ searchParams }: { searchParams: { modo?: string | string[] } }) {
   const [showcase, funnelSettings, chips, siteMedia, venueRows, exploreEntries, design] = await Promise.all([
     isSupabaseConfigured()
-      ? getHomeShowcase()
+      ? getHomeShowcase().catch((error: unknown) => {
+          if (error instanceof ShowcaseTransportError && searchParams.modo === "locales") return null;
+          throw error;
+        })
       : Promise.resolve({ featuredItems: [], latestItems: [] }),
     getSiteFunnelSettings(),
     getActiveSiteChips(),
@@ -55,11 +58,24 @@ export default async function DishesPage() {
     getSiteDesignConfig(),
   ]);
 
+  const venues = venueRows.map(venue => ({ ...venue, citySlug: "talavera-de-la-reina", cityName: "Talavera de la Reina" }));
+  if (showcase === null) {
+    return (
+      <main className="mx-auto max-w-4xl space-y-4 px-4 py-8">
+        <h1 className="text-2xl font-bold">Locales de Talavera</h1>
+        <p role="status">Los productos y sus filtros no están disponibles temporalmente. Mostramos todos los locales.</p>
+        <a className="underline" href="">Reintentar</a>
+        {venues.length ? (
+          <ul>{venues.map(venue => <li key={venue.id}><a className="underline" href={venueHref(venue)}>{venue.name}</a></li>)}</ul>
+        ) : <p>No hay locales publicados.</p>}
+        <a className="underline" href="/platos">Ver productos</a>
+      </main>
+    );
+  }
   const items = dedupeItems([
     ...showcase.featuredItems,
     ...showcase.latestItems,
   ]);
-  const venues = venueRows.map(venue => ({ ...venue, citySlug: "talavera-de-la-reina", cityName: "Talavera de la Reina" }));
   const mappedVenueCoordinates = venues.flatMap((venue) => {
     const coordinates = resolveVenueCoordinates(venue);
     return coordinates ? [coordinates] : [];

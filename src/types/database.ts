@@ -1299,6 +1299,35 @@ export type Database = {
     };
     Views: Record<string, never>;
     Functions: {
+      manage_venue_card: {
+        Args: { p_actor_id: string; p_venue_id: string; p_operation: string; p_payload: Json };
+        Returns: Json;
+      };
+      read_venue_card: { Args: { p_card_id: string }; Returns: Json };
+      sync_venue_card_google: {
+        Args: { p_card_id: string; p_lease: string; p_operation: string; p_revision: string | null };
+        Returns: Json;
+      };
+      venue_card_apple_registration: {
+        Args: { p_operation: string; p_card_id: string; p_device_hash: string | null; p_push_token: string | null };
+        Returns: Json;
+      };
+      venue_card_apple_updates: {
+        Args: { p_device_hash: string; p_since: string | null };
+        Returns: Json;
+      };
+      manage_venue_screen: {
+        Args: { p_actor_id: string; p_venue_id: string; p_operation: string; p_payload: Json };
+        Returns: Json;
+      };
+      pair_venue_screen: {
+        Args: { p_pairing_hash: string; p_device_hash: string };
+        Returns: boolean;
+      };
+      read_venue_screen: {
+        Args: { p_device_hash: string };
+        Returns: Json;
+      };
       admin_venue_manage_link: {
         Args: { p_venue_id: string; p_regenerate?: boolean };
         Returns: string;

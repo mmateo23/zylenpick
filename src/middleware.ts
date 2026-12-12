@@ -5,8 +5,11 @@ import { ACCESS_COOKIE, hasSiteAccess, isSiteGateEnabled } from "@/lib/site-acce
 
 export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname;
+  const isPublicCard = process.env.PICKYA_CARD_ENABLE_PUBLIC === "true" &&
+    (/^\/card\/[a-f0-9-]{36}\/?$/i.test(path) ||
+      /^\/api\/card\/(?:issue\/[a-f0-9-]{36}\/(?:apple|google)\/?$|apple\/v1\/)/i.test(path));
   if (isSiteGateEnabled() && path !== "/entrada" && path !== "/api/site-access"
-    && !(await hasSiteAccess(request.cookies.get(ACCESS_COOKIE)?.value))) {
+    && !isPublicCard && !(await hasSiteAccess(request.cookies.get(ACCESS_COOKIE)?.value))) {
     if (path.startsWith("/api/")) {
       return NextResponse.json({ error: "Introduce la clave para entrar." }, { status: 401, headers: { "Cache-Control": "private, no-store" } });
     }

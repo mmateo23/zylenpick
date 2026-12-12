@@ -14,16 +14,21 @@ export default async function AdminDashboardPage() {
   ] as const;
   return <section className="space-y-6">
     <AdminPageHeader eyebrow="Inicio" title="Gestionar Pickyalo." description="Fichas, imágenes, rutas y contenido. Entra directamente en lo que necesitas editar." />
+    <nav className="space-y-3" aria-labelledby="admin-intake-title">
+      <h2 id="admin-intake-title" className="text-xl font-semibold text-[#741314]">Entrada y revisión</h2>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <AdminHubCard title="Captura (Scout)" description="Capturar lugares, locales y productos." href="/panel/scout" icon={Camera} />
+        <AdminHubCard title="Solicitudes" description="Revisar los comercios que quieren participar." href="/panel/solicitudes" icon={Inbox} />
+      </div>
+    </nav>
     <nav aria-label="Herramientas de gestión" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {[
         { title: "Locales y productos", description: "Editar fichas, fotos y productos de cada local.", href: "/panel/locales", icon: Building2 },
         { title: "Imágenes de la web", description: "Cambiar las imágenes de la Home y otras páginas.", href: "/panel/imagenes?page=home", icon: Images },
         { title: "Explora", description: "Gestionar rutas, puntos y experiencias culturales.", href: "/panel/explora", icon: Compass },
         { title: "Lugares del mapa", description: "Añadir y revisar monumentos y servicios.", href: "/panel/lugares", icon: MapPin },
-        { title: "Scout", description: "Capturar nuevos lugares mientras recorres la ciudad.", href: "/panel/scout", icon: Camera },
         { title: "Contenido", description: "Destacados, shots, etiquetas y campañas.", href: "/panel/contenido", icon: PanelsTopLeft },
         { title: "Horarios", description: "Revisar la apertura y los horarios de los locales.", href: "/panel/locales?vista=horarios", icon: Clock3 },
-        { title: "Solicitudes", description: "Revisar los comercios que quieren participar.", href: "/panel/solicitudes", icon: Inbox },
         { title: "Ajustes", description: "Acceder a los textos, diseño y configuración existentes.", href: "/panel/ajustes", icon: Settings2 },
       ].map((area) => <AdminHubCard key={area.href} {...area} />)}
     </nav>

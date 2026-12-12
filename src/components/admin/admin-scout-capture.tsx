@@ -11,7 +11,6 @@ import {
   LoaderCircle,
   LocateFixed,
   MapPin,
-  RotateCcw,
   Utensils,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -25,7 +24,7 @@ import {
 } from "@/features/admin/services/scout-admin-service";
 import type { MapPlaceCityOption } from "@/features/admin/services/map-places-admin-service";
 import type { MapPlaceCategoryDefinition } from "@/features/map-places/categories";
-import { MapPlaceIcon } from "@/features/map-places/icons";
+import { scoutPhotoLimit } from "@/features/scout/capture-options";
 import { processScoutImage } from "@/features/scout/process-scout-image";
 import { menuItemAllergenOptions } from "@/features/venues/allergens";
 import type { MenuItemAllergen } from "@/features/venues/types";
@@ -51,9 +50,9 @@ const inputClassName =
   "mt-2 min-h-12 w-full rounded-xl border border-[#741314]/16 bg-white px-4 text-base text-[#381932] outline-none transition placeholder:text-[#381932]/35 focus:border-[#741314]/55 focus:ring-2 focus:ring-[#741314]/10";
 
 const captureTypeOptions = [
-  { value: "place" as const, label: "Lugar", description: "Parque, fuente o monumento", icon: Compass },
-  { value: "venue" as const, label: "Local", description: "Fachada y datos básicos", icon: Building2 },
-  { value: "product" as const, label: "Producto", description: "Plato o producto real", icon: Utensils },
+  { value: "place" as const, label: "Lugar", icon: Compass },
+  { value: "venue" as const, label: "Local", icon: Building2 },
+  { value: "product" as const, label: "Producto", icon: Utensils },
 ];
 
 async function uploadScoutFile(signedUrl: string, file: File) {
@@ -76,7 +75,7 @@ export function AdminScoutCapture({
   initialVenueId = "",
 }: AdminScoutCaptureProps) {
   const formRef = useRef<HTMLFormElement>(null);
-  const requestedLocationRef = useRef(false);
+  const locationAttempt = useRef(0);
   const [captureType, setCaptureType] = useState<ScoutCaptureType>(initialType);
   const [cityId, setCityId] = useState(cities[0]?.id ?? "");
   const [venueId, setVenueId] = useState(
@@ -87,9 +86,10 @@ export function AdminScoutCapture({
     "unknown",
   );
   const [selectedAllergens, setSelectedAllergens] = useState<MenuItemAllergen[]>([]);
-  const [processedImage, setProcessedImage] = useState<File | null>(null);
-  const [thumbnailImage, setThumbnailImage] = useState<File | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [photos, setPhotos] = useState<{ cover: File; thumbnail: File; url: string }[]>([]);
+  const urls = useRef(new Set<string>());
+  const processedImage = photos[0]?.cover;
+  const thumbnailImage = photos[0]?.thumbnail;
   const [imageError, setImageError] = useState<string | null>(null);
   const [imageProgress, setImageProgress] = useState(0);
   const [progressState, setProgressState] = useState<ScoutProgressState | null>(null);
@@ -106,12 +106,14 @@ export function AdminScoutCapture({
     venueId?: string;
   } | null>(null);
 
-  const selectedCategory = categories.find((item) => item.value === category);
-  const selectedVenue = venues.find((venue) => venue.id === venueId);
   const captureLabel =
     captureType === "place" ? "lugar" : captureType === "venue" ? "local" : "producto";
 
   const requestLocation = useCallback(() => {
+    const attempt = ++locationAttempt.current;
+    setLatitude("");
+    setLongitude("");
+    setAccuracy("");
     setLocationError(null);
     if (!("geolocation" in navigator)) {
       setLocationState("error");
@@ -122,12 +124,14 @@ export function AdminScoutCapture({
     setLocationState("loading");
     navigator.geolocation.getCurrentPosition(
       (position) => {
+        if (attempt !== locationAttempt.current) return;
         setLatitude(position.coords.latitude.toFixed(7));
         setLongitude(position.coords.longitude.toFixed(7));
         setAccuracy(Math.round(position.coords.accuracy).toString());
         setLocationState("ready");
       },
       (error) => {
+        if (attempt !== locationAttempt.current) return;
         setLocationState("error");
         const message =
           error.code === error.PERMISSION_DENIED
@@ -135,14 +139,11 @@ export function AdminScoutCapture({
             : "No se pudo obtener una posición fiable. Puedes reintentar o completarla después.";
         setLocationError(message);
       },
-      { enableHighAccuracy: true, timeout: 12000, maximumAge: 15000 },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 },
     );
   }, []);
 
   useEffect(() => {
-    if (requestedLocationRef.current) return;
-    requestedLocationRef.current = true;
-    requestLocation();
     const savedCategory = window.sessionStorage.getItem("pickyalo.scout.last-category");
     if (savedCategory && categories.some((item) => item.value === savedCategory)) {
       setCategory(savedCategory);
@@ -151,43 +152,54 @@ export function AdminScoutCapture({
     if (!initialVenueId && savedVenue && venues.some((venue) => venue.id === savedVenue)) {
       setVenueId(savedVenue);
     }
-  }, [categories, initialVenueId, requestLocation, venues]);
+  }, [categories, initialVenueId, venues]);
 
-  useEffect(
-    () => () => {
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
-    },
-    [previewUrl],
-  );
+  useEffect(() => {
+    const activeUrls = urls.current;
+    return () => activeUrls.forEach((url) => URL.revokeObjectURL(url));
+  }, []);
 
-  async function handleImage(file: File | undefined) {
-    if (!file) return;
+  async function handleImages(files: File[], fromCamera: boolean) {
+    if (!files.length) return;
+    if (files.length + photos.length > scoutPhotoLimit) {
+      setImageError(`Puedes incluir hasta ${scoutPhotoLimit} fotos por captura.`);
+      return;
+    }
+    if (fromCamera && !photos.length) requestLocation();
     setImageError(null);
     setSubmitError(null);
     setProgressState("processing");
-    setImageProgress(15);
     try {
-      const result = await processScoutImage(file);
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
-      setProcessedImage(result.cover);
-      setThumbnailImage(result.thumbnail);
-      setPreviewUrl(URL.createObjectURL(result.cover));
-      setImageProgress(100);
+      const added = [];
+      for (const file of files) {
+        const image = await processScoutImage(file);
+        added.push(image);
+        setImageProgress(Math.round(100 * added.length / files.length));
+      }
+      setPhotos([...photos, ...added.map((image) => {
+        const url = URL.createObjectURL(image.thumbnail);
+        urls.current.add(url);
+        return { ...image, url };
+      })]);
       setProgressState("ready");
     } catch (error) {
-      setProcessedImage(null);
-      setThumbnailImage(null);
-      setImageProgress(0);
       setProgressState("error");
       setImageError(error instanceof Error ? error.message : "No se pudo procesar la foto.");
     }
   }
 
+  function removePhoto(url: string) {
+    URL.revokeObjectURL(url);
+    urls.current.delete(url);
+    setPhotos(photos.filter((photo) => photo.url !== url));
+    if (photos.length === 1) setProgressState(null);
+  }
+
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submitting) return;
+    if (submitting || progressState === "processing") return;
     if (!processedImage || !thumbnailImage) {
-      setImageError("Haz una foto o elige una imagen antes de guardar.");
+      setImageError("Añade al menos una foto.");
       return;
     }
 
@@ -195,9 +207,10 @@ export function AdminScoutCapture({
     setSubmitting(true);
     setSubmitError(null);
     try {
+      const formData = new FormData(event.currentTarget);
       setProgressState("uploading");
       setImageProgress(15);
-      const ticket = await prepareScoutUploadAction(captureType);
+      const ticket = await prepareScoutUploadAction(captureType, photos.length - 1);
       if (!ticket.ok) throw new Error(ticket.error);
       uploadId = ticket.id;
 
@@ -205,10 +218,13 @@ export function AdminScoutCapture({
       await uploadScoutFile(ticket.uploads.cover.signedUrl, processedImage);
       setImageProgress(70);
       await uploadScoutFile(ticket.uploads.thumbnail.signedUrl, thumbnailImage);
+      for (let index = 1; index < photos.length; index++) {
+        await uploadScoutFile(ticket.uploads.extras[index - 1], photos[index].cover);
+      }
+      if (photos.length > 1) formData.set("extraCount", String(photos.length - 1));
       setImageProgress(88);
       setProgressState("saving");
 
-      const formData = new FormData(event.currentTarget);
       formData.set("uploadId", ticket.id);
       formData.set("captureType", captureType);
       const result = await createScoutDraftAction(formData);
@@ -232,10 +248,9 @@ export function AdminScoutCapture({
 
   function resetCapture() {
     formRef.current?.reset();
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
-    setPreviewUrl(null);
-    setProcessedImage(null);
-    setThumbnailImage(null);
+    urls.current.forEach((url) => URL.revokeObjectURL(url));
+    urls.current.clear();
+    setPhotos([]);
     setImageError(null);
     setImageProgress(0);
     setProgressState(null);
@@ -248,17 +263,11 @@ export function AdminScoutCapture({
     setSelectedAllergens([]);
     setSubmitError(null);
     setSavedCapture(null);
-    requestedLocationRef.current = true;
-    requestLocation();
+    ++locationAttempt.current;
   }
 
   if (savedCapture) {
-    const completeHref =
-      savedCapture.type === "place"
-        ? `/panel/lugares/${savedCapture.id}`
-        : savedCapture.type === "venue"
-          ? `/panel/locales/${savedCapture.id}`
-          : `/panel/locales/${savedCapture.venueId}/platos/${savedCapture.id}`;
+    const completeHref = `/panel/scout/revisar/${savedCapture.type}/${savedCapture.id}`;
     const pendingHref =
       savedCapture.type === "place"
         ? "/panel/lugares?estado=pending"
@@ -287,7 +296,7 @@ export function AdminScoutCapture({
             href={completeHref}
             className="inline-flex min-h-12 items-center justify-center rounded-full border border-[#741314]/22 px-4 text-center text-sm font-bold text-[#741314]"
           >
-            Completar ahora
+            Revisar fotos y clasificar
           </Link>
           <Link
             href={pendingHref}
@@ -334,17 +343,14 @@ export function AdminScoutCapture({
                     setCaptureType(option.value);
                     setSubmitError(null);
                   }}
-                  className={`flex min-h-[5.5rem] flex-col items-center justify-center rounded-2xl border px-2 py-3 text-center transition ${
+                  className={`flex min-h-12 gap-2 items-center justify-center rounded-2xl border px-2 py-3 text-center transition ${
                     active
                       ? "border-[#741314] bg-[#741314] text-[#FFF7E8]"
                       : "border-[#741314]/12 bg-[#FFF7E8] text-[#381932]"
                   }`}
                 >
                   <Icon aria-hidden="true" className="h-6 w-6" />
-                  <span className="mt-2 text-sm font-bold">{option.label}</span>
-                  <span className={`mt-1 hidden text-[11px] leading-4 sm:block ${active ? "text-[#FFF7E8]/72" : "text-[#381932]/55"}`}>
-                    {option.description}
-                  </span>
+                  <span className="text-sm font-bold">{option.label}</span>
                 </button>
               );
             })}
@@ -352,39 +358,44 @@ export function AdminScoutCapture({
         </fieldset>
 
         <section className="overflow-hidden rounded-3xl border border-[#741314]/12 bg-[#FFF7E8] shadow-[0_20px_55px_rgba(56,25,50,0.07)]">
-          <div className="relative aspect-[4/3] bg-[#F7E7D1]">
-            {previewUrl ? (
-              // A local object URL is intentionally used before the file reaches Storage.
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={previewUrl} alt="Vista previa de la captura" className="h-full w-full object-cover" />
-            ) : (
-              <div className="flex h-full flex-col items-center justify-center px-6 text-center text-[#741314]">
-                <Camera aria-hidden="true" className="h-10 w-10" />
-                <p className="mt-3 text-base font-bold">Fotografía el {captureLabel}</p>
-                <p className="mt-1 text-sm text-[#381932]/58">Se optimizará antes de subirla.</p>
-              </div>
-            )}
-          </div>
+          {photos.length > 0 && <ul aria-label="Fotos de esta captura" className="flex flex-wrap gap-2 p-3">
+            {photos.map((photo, index) => <li key={photo.url} className="w-24">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={photo.url} alt={index === 0 ? "Foto principal" : `Detalle ${index}`} className="h-20 w-24 rounded-lg object-cover" />
+              <button type="button" disabled={submitting || progressState === "processing"} onClick={() => removePhoto(photo.url)} aria-label={`Quitar foto ${index + 1}`} className="min-h-11 w-full text-sm text-[#741314]">Quitar</button>
+            </li>)}
+          </ul>}
           <div className="grid grid-cols-2 gap-3 p-4">
             <label className="inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#741314] px-4 text-sm font-bold text-[#FFF7E8]">
               <Camera aria-hidden="true" className="h-5 w-5" />
               Hacer foto
               <input
+                disabled={submitting || progressState === "processing"}
                 type="file"
                 accept="image/*,.heic,.heif"
                 capture="environment"
                 className="sr-only"
-                onChange={(event) => void handleImage(event.target.files?.[0])}
+                onChange={(event) => {
+                  const files = Array.from(event.target.files ?? []);
+                  event.target.value = "";
+                  void handleImages(files, true);
+                }}
               />
             </label>
             <label className="inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full border border-[#741314]/22 bg-white px-4 text-sm font-bold text-[#741314]">
               <ImagePlus aria-hidden="true" className="h-5 w-5" />
-              Galería
+              Añadir fotos
               <input
+                disabled={submitting || progressState === "processing"}
                 type="file"
                 accept="image/*,.heic,.heif"
+                multiple
                 className="sr-only"
-                onChange={(event) => void handleImage(event.target.files?.[0])}
+                onChange={(event) => {
+                  const files = Array.from(event.target.files ?? []);
+                  event.target.value = "";
+                  void handleImages(files, false);
+                }}
               />
             </label>
           </div>
@@ -400,7 +411,7 @@ export function AdminScoutCapture({
                 {progressState === "processing"
                   ? "Procesando imagen..."
                   : progressState === "ready"
-                    ? `Imagen preparada · ${Math.ceil((processedImage?.size ?? 0) / 1024)} KB`
+                    ? `Fotos preparadas: ${photos.length} de ${scoutPhotoLimit}`
                     : progressState === "uploading"
                       ? "Subiendo fotografía..."
                       : progressState === "saving"
@@ -414,39 +425,19 @@ export function AdminScoutCapture({
           {imageError ? <p className="px-4 pb-4 text-sm font-semibold text-red-700">{imageError}</p> : null}
         </section>
 
-        <section className="rounded-3xl border border-[#741314]/12 bg-white p-5">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#741314]/60">Ubicación</p>
-              <p className="mt-2 text-base font-semibold text-[#381932]" aria-live="polite">
-                {locationState === "loading"
-                  ? "Obteniendo posición..."
-                  : locationState === "ready"
-                    ? `GPS listo · precisión aproximada ${accuracy} m`
-                    : "Ubicación pendiente"}
-              </p>
-            </div>
-            <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${locationState === "ready" ? "bg-emerald-100 text-emerald-700" : "bg-[#FFE9EC] text-[#741314]"}`}>
-              {locationState === "loading" ? (
-                <LoaderCircle aria-hidden="true" className="h-5 w-5 animate-spin" />
-              ) : (
-                <MapPin aria-hidden="true" className="h-5 w-5" />
-              )}
-            </div>
-          </div>
-          {locationError ? <p className="mt-3 text-sm leading-6 text-[#741314]">{locationError}</p> : null}
-          {locationState !== "ready" ? (
-            <button
-              type="button"
-              onClick={requestLocation}
-              disabled={locationState === "loading"}
-              className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full border border-[#741314]/20 px-4 text-sm font-bold text-[#741314] disabled:opacity-50"
-            >
-              <LocateFixed aria-hidden="true" className="h-4 w-4" />
-              Reintentar GPS
+        <div className="flex flex-wrap items-center gap-x-3 rounded-xl bg-[#FFF7E8] px-4 py-2 text-sm text-[#741314]">
+          <MapPin aria-hidden="true" size={18} />
+          <span aria-live="polite" className="flex-1">
+            {locationState === "ready" ? `GPS · precisión aprox. ${accuracy} m` :
+              locationState === "loading" ? "Buscando tu posición…" :
+              locationError || "Ubicación opcional"}
+          </span>
+          {locationState !== "loading" && (
+            <button type="button" onClick={requestLocation} disabled={submitting} className="inline-flex min-h-11 items-center gap-1 font-bold underline">
+              <LocateFixed aria-hidden="true" size={16} />{locationState === "ready" ? "Actualizar" : "Usar mi posición"}
             </button>
-          ) : null}
-        </section>
+          )}
+        </div>
 
         {captureType === "product" ? (
           <label className="block rounded-3xl border border-[#741314]/12 bg-white p-5">
@@ -466,11 +457,6 @@ export function AdminScoutCapture({
                 <option key={venue.id} value={venue.id}>{venue.name}</option>
               ))}
             </select>
-            {selectedVenue ? (
-              <p className="mt-3 text-sm leading-6 text-[#381932]/62">
-                Se guardará pendiente dentro de {selectedVenue.name}.
-              </p>
-            ) : null}
           </label>
         ) : cities.length > 1 ? (
           <label className="block rounded-3xl border border-[#741314]/12 bg-white p-5">
@@ -483,6 +469,12 @@ export function AdminScoutCapture({
           <input type="hidden" name="cityId" value={cityId} />
         )}
 
+        <details className="group rounded-3xl border border-[#741314]/12 bg-[#FFF7E8] p-5">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 font-bold text-[#741314] [&::-webkit-details-marker]:hidden">
+            <span>+ Añadir detalles ahora</span>
+            <ChevronDown aria-hidden="true" className="h-5 w-5 transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="mt-5 space-y-5 border-t border-[#741314]/10 pt-5">
         {captureType !== "place" ? (
           <label className="block rounded-3xl border border-[#741314]/12 bg-white p-5">
             <span className="text-sm font-semibold text-[#381932]">
@@ -494,57 +486,49 @@ export function AdminScoutCapture({
               maxLength={140}
               autoCapitalize="words"
               placeholder={captureType === "venue" ? "Como aparece en la fachada" : "Como aparece en la carta"}
-              required
             />
           </label>
         ) : null}
 
-        {captureType === "product" ? (
-          <fieldset className="rounded-3xl border border-[#741314]/12 bg-[#FFF7E8] p-5">
-            <legend className="px-1 text-sm font-semibold text-[#381932]">Puede contener trazas de</legend>
-            <p className="mt-2 text-sm leading-6 text-[#381932]/58">
-              Marca solo lo observado o confirmado. Podrás revisarlo antes de publicar.
-            </p>
-            <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {menuItemAllergenOptions.map((allergen) => {
-                const checked = selectedAllergens.includes(allergen.value);
-                return (
-                  <label
-                    key={allergen.value}
-                    className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold transition ${
-                      checked
-                        ? "border-[#741314] bg-[#741314] text-[#FFF7E8]"
-                        : "border-[#741314]/14 bg-white text-[#381932]"
-                    }`}
-                  >
-                    <input
-                      type="checkbox"
-                      name="allergens"
-                      value={allergen.value}
-                      checked={checked}
-                      onChange={() => {
-                        setSelectedAllergens((current) =>
-                          current.includes(allergen.value)
-                            ? current.filter((value) => value !== allergen.value)
-                            : [...current, allergen.value],
-                        );
-                      }}
-                      className="sr-only"
-                    />
-                    <span>{allergen.label}</span>
-                  </label>
-                );
-              })}
-            </div>
-          </fieldset>
-        ) : null}
-
-        <details className="group rounded-3xl border border-[#741314]/12 bg-[#FFF7E8] p-5">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 font-bold text-[#741314] [&::-webkit-details-marker]:hidden">
-            <span>+ Añadir detalles ahora</span>
-            <ChevronDown aria-hidden="true" className="h-5 w-5 transition-transform group-open:rotate-180" />
-          </summary>
-          <div className="mt-5 space-y-5 border-t border-[#741314]/10 pt-5">
+            {captureType === "product" ? (
+              <fieldset className="rounded-3xl border border-[#741314]/12 bg-[#FFF7E8] p-5">
+                <legend className="px-1 text-sm font-semibold text-[#381932]">Puede contener trazas de</legend>
+                <p className="mt-2 text-sm leading-6 text-[#381932]/58">
+                  Marca solo lo observado o confirmado. Podrás revisarlo antes de publicar.
+                </p>
+                <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {menuItemAllergenOptions.map((allergen) => {
+                    const checked = selectedAllergens.includes(allergen.value);
+                    return (
+                      <label
+                        key={allergen.value}
+                        className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold transition ${
+                          checked
+                            ? "border-[#741314] bg-[#741314] text-[#FFF7E8]"
+                            : "border-[#741314]/14 bg-white text-[#381932]"
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          name="allergens"
+                          value={allergen.value}
+                          checked={checked}
+                          onChange={() => {
+                            setSelectedAllergens((current) =>
+                              current.includes(allergen.value)
+                                ? current.filter((value) => value !== allergen.value)
+                                : [...current, allergen.value],
+                            );
+                          }}
+                          className="sr-only"
+                        />
+                        <span>{allergen.label}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            ) : null}
             {captureType === "place" ? (
               <>
                 <label className="block">
@@ -566,12 +550,6 @@ export function AdminScoutCapture({
                     <option value="">Pendiente</option>
                     {categories.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
                   </select>
-                  {selectedCategory ? (
-                    <span className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-full border border-[#741314]/14 bg-white px-4 text-sm font-semibold text-[#381932]">
-                      <MapPlaceIcon name={selectedCategory.iconName} aria-hidden="true" className="h-5 w-5 text-[#741314]" />
-                      {selectedCategory.label}
-                    </span>
-                  ) : null}
                 </label>
                 <fieldset>
                   <legend className="text-sm font-semibold text-[#381932]">Acceso</legend>
@@ -657,13 +635,14 @@ export function AdminScoutCapture({
             type="submit"
             disabled={
               submitting ||
+              progressState === "processing" ||
               !processedImage ||
               (captureType !== "product" && !cityId) ||
               (captureType === "product" && !venueId)
             }
             className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#741314] px-6 text-sm font-bold text-[#FFF7E8] shadow-[0_12px_28px_rgba(116,19,20,0.18)] disabled:cursor-not-allowed disabled:opacity-45 sm:w-auto"
           >
-            {submitting ? <LoaderCircle aria-hidden="true" className="h-5 w-5 animate-spin" /> : <RotateCcw aria-hidden="true" className="h-5 w-5" />}
+            {submitting ? <LoaderCircle aria-hidden="true" className="h-5 w-5 animate-spin" /> : <Check aria-hidden="true" className="h-5 w-5" />}
             {submitting ? "Guardando..." : `Guardar ${captureLabel}`}
           </button>
         </div>

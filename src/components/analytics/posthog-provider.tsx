@@ -1,5 +1,6 @@
 "use client";
 
+import { canTrackAnalytics, sanitizePostHogEvent } from "@/lib/analytics/analytics-privacy";
 import posthog from "posthog-js";
 import { usePathname } from "next/navigation";
 import { PostHogProvider as PostHogReactProvider } from "posthog-js/react";
@@ -25,7 +26,7 @@ const posthogKey = getPostHogKey();
 const posthogHost = process.env.NEXT_PUBLIC_POSTHOG_HOST ?? DEFAULT_POSTHOG_HOST;
 
 export function PostHogProvider({ children }: PostHogProviderProps) {
-  const privateRoute = usePathname().startsWith("/manage");
+  const pathname = usePathname();
   const [isReady, setIsReady] = useState(isPostHogInitialized);
   const [consentStatus, setConsentStatus] =
     useState<AnalyticsConsentStatus>(null);
@@ -36,7 +37,7 @@ export function PostHogProvider({ children }: PostHogProviderProps) {
   }, []);
 
   useEffect(() => {
-    if (privateRoute) {
+    if (!canTrackAnalytics(window.location)) {
       if (isPostHogInitialized) posthog.opt_out_capturing();
       return;
     }
@@ -59,6 +60,11 @@ export function PostHogProvider({ children }: PostHogProviderProps) {
     if (!isPostHogInitialized) {
       posthog.init(posthogKey, {
         api_host: posthogHost,
+        before_send: (event) => sanitizePostHogEvent(event, window.location, readAnalyticsConsent()),
+        advanced_disable_feature_flags: true,
+        disable_surveys: true,
+        disable_external_dependency_loading: true,
+        save_referrer: false,
         capture_pageview: false,
         capture_pageleave: false,
         persistence: "localStorage",
@@ -86,9 +92,9 @@ export function PostHogProvider({ children }: PostHogProviderProps) {
     }
 
     setIsReady(true);
-  }, [consentStatus, privateRoute]);
+  }, [consentStatus, pathname]);
 
-  if (privateRoute || !posthogKey || !isReady || consentStatus !== "accepted") {
+  if (!posthogKey || !isReady || consentStatus !== "accepted") {
     return <>{children}</>;
   }
 

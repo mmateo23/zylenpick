@@ -5,7 +5,6 @@ import { createElement } from "react";
 vi.mock("next/image", () => ({ default: ({ src, alt }: { src: string; alt: string }) => createElement("img", { src, alt }) }));
 vi.mock("next/link", () => ({ default: ({ children, href, ...props }: { children: React.ReactNode; href: string }) => createElement("a", { href, "aria-label": (props as Record<string,string>)["aria-label"] }, children) }));
 vi.mock("@/components/layout/site-header", () => ({ SiteHeader: () => null }));
-vi.mock("@/components/layout/zylenpick-footer", () => ({ ZylenPickFooter: () => null }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }) }));
 
 import { PickyaloHome } from "@/components/home/pickyalo-home";
@@ -19,18 +18,23 @@ import { GET, POST } from "@/app/api/cart/route";
 import nextConfig from "../next.config.mjs";
 
 describe("Home discovery", () => {
-  it("keeps all three entrances and real navigation with an empty catalogue", () => {
+  it("keeps all six experiences reachable with an empty catalogue", () => {
     const html = renderToStaticMarkup(<PickyaloHome cities={[]} citySlug="" cityName="Tu localidad" items={[]}
       today="2026-09-20" mapboxAccessToken="" entryImages={{
         commerce: "/home/assets/asset_bocadillo_calamares_transparent.png",
         discover: "/home/drive/place-02.png",
         events: "/qr/ceramica-junto-al-tajo-relieve.png",
       }} />);
-    for (const text of ["Comercios", "Descubre", "Eventos"]) expect(html).toContain(text);
+    for (const text of ["Saborea", "Pickya", "Explora", "Hype", "Vívelo", "Mapa"]) expect(html).toContain(`>${text}<`);
+    expect(html).toContain('href="/platos"');
+    expect(html).toContain('href="#home-local-content"');
+    expect(html).toContain('id="home-local-content"');
+    expect(html).toContain('href="/mapa"');
     expect(html).toContain('href="/platos?modo=locales"');
     expect(html).toContain('href="/mapa?explora=1"');
     expect(html).toContain('href="/eventos"');
     expect(html).toContain('href="/el-proyecto"');
+    expect(html).toContain('href="/panel-comercio"');
     expect(html).not.toMatch(/href="\/(cart|checkout|pedidos)/);
   });
   it("keeps the Home preview short and mixed", () => {

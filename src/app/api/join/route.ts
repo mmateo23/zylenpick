@@ -76,7 +76,7 @@ function normalizePayload(value: unknown): JoinRequestPayload {
     serviceType: normalizeString(payload.serviceType),
     interest: isJoinInterest(payload.interest) ? payload.interest : null,
     message: normalizeString(payload.message),
-    privacyAccepted: Boolean(payload.privacyAccepted),
+    privacyAccepted: payload.privacyAccepted === true,
   };
 }
 
