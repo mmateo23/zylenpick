@@ -51,6 +51,7 @@ function buildGoogleMapsUrl(
 function buildAppleMapsUrl(
   destination: Coordinates,
   destinationLabel?: string,
+  origin?: Coordinates | null,
 ) {
   const params = new URLSearchParams({
     daddr: `${destination.latitude},${destination.longitude}`,
@@ -60,6 +61,7 @@ function buildAppleMapsUrl(
   if (destinationLabel?.trim()) {
     params.set("q", destinationLabel.trim());
   }
+  if (origin) params.set("saddr", `${origin.latitude},${origin.longitude}`);
 
   return `https://maps.apple.com/?${params.toString()}`;
 }
@@ -77,8 +79,8 @@ export function NativeDirectionsLink({
     [destination, origin],
   );
   const appleMapsUrl = useMemo(
-    () => buildAppleMapsUrl(destination, destinationLabel),
-    [destination, destinationLabel],
+    () => buildAppleMapsUrl(destination, destinationLabel, origin),
+    [destination, destinationLabel, origin],
   );
   const [href, setHref] = useState(googleMapsUrl);
 

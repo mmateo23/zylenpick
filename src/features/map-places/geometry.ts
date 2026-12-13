@@ -100,3 +100,17 @@ export function getPolygonCenter(geometry: MapPolygonGeometry): MapCoordinate {
     latitudeTotal / (3 * signedArea),
   ];
 }
+
+export function containsMapPoint(geometry: MapPolygonGeometry, [x, y]: MapCoordinate) {
+  function contains(ring: MapCoordinate[]) {
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [ax, ay] = ring[i];
+      const [bx, by] = ring[j];
+      if ((ay > y) !== (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax) inside = !inside;
+    }
+    return inside;
+  }
+  const [outer, ...holes] = geometry.coordinates;
+  return Boolean(outer && contains(outer) && !holes.some(contains));
+}

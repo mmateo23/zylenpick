@@ -1,11 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { Dialog } from "radix-ui";
 import { useEffect, useRef, useState } from "react";
 import {
   Accessibility,
   ArrowUpRight,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Clock3,
   ExternalLink,
   Info,
@@ -18,11 +21,13 @@ import {
 } from "lucide-react";
 
 import { NativeDirectionsLink } from "@/components/maps/native-directions-link";
+import { PlacePhotoViewer } from "@/components/venues-map/place-photo-viewer";
 import { ScrollContentHint } from "@/components/ui/scroll-content-hint";
 import type { MapPlaceCategoryDefinition } from "@/features/map-places/categories";
 import { MapPlaceIcon } from "@/features/map-places/icons";
 import type { PublicMapPlace } from "@/features/map-places/types";
 import type { VenueMapItem } from "@/features/venues/services/venues-map-service";
+import photoStyles from "@/components/venues-map/urban-exhibit.module.css";
 
 type PlacePostProps = {
   place: PublicMapPlace;
@@ -30,33 +35,22 @@ type PlacePostProps = {
   distance: number | null;
   nearbyVenue?: VenueMapItem | null;
   onClose: () => void;
+  onWalk?: (place: PublicMapPlace) => void;
 };
 
 function formatWalkingTime(distance: number) {
   return `${Math.max(1, Math.round(distance * 12))} min andando`;
 }
 
-function getSafeBackgroundImage(url: string | null) {
-  if (!url) return undefined;
-  return `url("${url.replace(/["\\]/g, "")}")`;
-}
-
 function PlaceGlyph({ place, className = "h-6 w-6" }: { place: PublicMapPlace; className?: string }) {
   return <MapPlaceIcon name={place.iconName} className={className} aria-hidden="true" />;
 }
 
-function PlaceVisual({ place }: { place: PublicMapPlace }) {
-  if (place.coverImageUrl) {
-    return (
-      <span
-        role="img"
-        aria-label={`Vista de ${place.name}`}
-        className="absolute inset-0 bg-cover bg-center"
-        style={{ backgroundImage: getSafeBackgroundImage(place.coverImageUrl) }}
-      />
-    );
+function PlaceVisual({ place, photo, alt }: { place: PublicMapPlace; photo?: string; alt?: string }) {
+  if (photo) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={photo} alt={alt ?? place.name} className="absolute inset-0 block h-full w-full object-contain" decoding="async" />;
   }
-
   return (
     <span className="absolute inset-0 grid place-items-center bg-[#741314] text-[#FDE3AD]">
       <PlaceGlyph place={place} className="h-24 w-24 opacity-85" />
@@ -64,28 +58,28 @@ function PlaceVisual({ place }: { place: PublicMapPlace }) {
   );
 }
 
-export function PlacePost({ place, category, distance, nearbyVenue, onClose }: PlacePostProps) {
+export function PlacePost({ place, category, distance, nearbyVenue, onClose, onWalk }: PlacePostProps) {
   const articleRef = useRef<HTMLElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const photoButtonRef = useRef<HTMLButtonElement | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [showDetails, setShowDetails] = useState(false);
   const [isImageFullscreen, setIsImageFullscreen] = useState(false);
+  const [photoIndex, setPhotoIndex] = useState(0);
   const [canScrollMore, setCanScrollMore] = useState(false);
   const exploreHref = place.explore
     ? `/explora/${place.explore.routeSlug}/${place.explore.pointSlug}?unlock=${place.explore.publicToken}`
     : null;
+  const photos = [place.coverImageUrl, ...(place.galleryImageUrls ?? [])].filter((url): url is string => Boolean(url));
+  const photo = photos[photoIndex] ?? photos[0];
+
+  useEffect(() => { closeButtonRef.current?.focus(); }, []);
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    closeButtonRef.current?.focus();
-
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      if (isImageFullscreen) {
-        setIsImageFullscreen(false);
-        return;
-      }
+      if (event.key !== "Escape" || isImageFullscreen) return;
       onClose();
     };
     window.addEventListener("keydown", handleKeyDown);
@@ -165,20 +159,21 @@ export function PlacePost({ place, category, distance, nearbyVenue, onClose }: P
           role="dialog"
           aria-modal="true"
           aria-labelledby={`place-post-title-${place.id}`}
-          className="pickyalo-media-card relative h-[min(94svh,52rem)] w-full overflow-hidden rounded-[1.65rem] text-[#FFF7E8] shadow-[0_32px_110px_rgba(18,3,7,0.62)]"
+          className="pickyalo-media-card grid h-[min(94dvh,52rem)] w-full grid-cols-1 grid-rows-[auto_minmax(112px,2fr)_minmax(0,3fr)] rounded-[1.65rem] text-[#FFF7E8] shadow-[0_32px_110px_rgba(18,3,7,0.62)] md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)]"
         >
+        {place.coverImageUrl ? (
         <button
+          ref={photoButtonRef}
           type="button"
-          onClick={() => setIsImageFullscreen(true)}
-          className="absolute inset-0 w-full overflow-hidden bg-[#741314]"
+          onClick={() => { setPhotoIndex(0); setIsImageFullscreen(true); }}
+          className="relative col-start-1 row-start-2 h-full min-h-0 w-full cursor-zoom-in overflow-hidden bg-[#170e10] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#FFF7E8]"
           aria-label="Ver imagen del lugar en grande"
         >
-          <PlaceVisual place={place} />
+          <PlaceVisual place={place} photo={place.coverImageUrl} />
         </button>
-        <div className="pickyalo-media-gradient" />
-        <div className="absolute inset-0 bg-[linear-gradient(90deg,transparent_0%,transparent_48%,rgba(18,6,7,0.68)_100%)] max-md:hidden" />
+        ) : <div className="relative col-start-1 row-start-2 min-h-0"><PlaceVisual place={place} /></div>}
 
-        <header className="absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-3 p-4">
+        <header className="col-span-full row-start-1 flex min-w-0 items-center justify-between gap-3 border-b border-white/14 p-3 sm:p-4">
           <div className="flex min-w-0 items-center gap-3">
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/20 bg-[#16090A]/46 text-[#FDE3AD] backdrop-blur-xl">
               <PlaceGlyph place={place} className="h-5 w-5" />
@@ -218,7 +213,7 @@ export function PlacePost({ place, category, distance, nearbyVenue, onClose }: P
         <section
           ref={articleRef}
           onScroll={handleArticleScroll}
-          className="absolute inset-x-0 bottom-0 z-20 max-h-[68%] overflow-y-auto overscroll-contain border-t border-white/14 bg-[#18090A]/56 px-4 pb-14 pt-4 backdrop-blur-xl [scrollbar-width:thin] sm:pb-4 md:inset-y-0 md:left-auto md:flex md:h-full md:w-[47%] md:max-h-none md:flex-col md:justify-end md:border-l md:border-t-0 md:bg-[#18090A]/66 md:px-6 md:pb-6 md:pt-24"
+          className="min-h-0 min-w-0 overflow-y-auto overscroll-contain border-t border-white/14 bg-[#281318] px-4 pb-10 pt-4 [scrollbar-width:thin] md:col-start-2 md:row-start-2 md:border-l md:border-t-0 md:px-6 md:pb-6 md:pt-5"
         >
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-1.5">
@@ -250,7 +245,11 @@ export function PlacePost({ place, category, distance, nearbyVenue, onClose }: P
                 </Link>
               ) : null}
             </div>
-            <NativeDirectionsLink
+            {onWalk ? <button type="button" className="pickyalo-media-cta h-11 px-4" onClick={() => onWalk(place)}
+              aria-label={`Cómo llegar a ${place.name}`}>
+              <Navigation className="h-5 w-5" aria-hidden="true" />
+              <span className="text-xs">Cómo llegar</span>
+            </button> : <NativeDirectionsLink
               destination={{
                 latitude: place.latitude,
                 longitude: place.longitude,
@@ -261,7 +260,7 @@ export function PlacePost({ place, category, distance, nearbyVenue, onClose }: P
             >
               <Navigation className="h-5 w-5" aria-hidden="true" />
               <span className="text-xs">Cómo llegar</span>
-            </NativeDirectionsLink>
+            </NativeDirectionsLink>}
           </div>
 
           {feedback ? (
@@ -382,21 +381,18 @@ export function PlacePost({ place, category, distance, nearbyVenue, onClose }: P
         />
       </div>
 
-      {isImageFullscreen ? (
-        <div className="fixed inset-0 z-[130] flex items-center justify-center bg-black p-4">
-          <button
-            type="button"
-            onClick={() => setIsImageFullscreen(false)}
-            className="pickyalo-light-control absolute right-4 top-[max(1rem,env(safe-area-inset-top))] inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/12 text-white backdrop-blur-md transition hover:bg-white/18"
-            aria-label="Cerrar imagen"
-          >
-            <X className="h-6 w-6" aria-hidden="true" />
-          </button>
-          <div className="relative h-full w-full max-w-5xl overflow-hidden bg-black">
-            <PlaceVisual place={place} />
-          </div>
-        </div>
-      ) : null}
+      {photo && <Dialog.Root open={isImageFullscreen} onOpenChange={setIsImageFullscreen}>
+        <PlacePhotoViewer src={photo} alt={`${place.name}, foto ${photoIndex + 1}`} title={place.name}
+          returnFocus={() => photoButtonRef.current?.focus({ preventScroll: true })}>
+          {photos.length > 1 && <div className={photoStyles.pager}>
+            <button type="button" aria-label="Foto anterior"
+              onClick={() => setPhotoIndex((index) => (index + photos.length - 1) % photos.length)}><ChevronLeft aria-hidden /></button>
+            <span role="status">{photoIndex + 1} / {photos.length}</span>
+            <button type="button" aria-label="Foto siguiente"
+              onClick={() => setPhotoIndex((index) => (index + 1) % photos.length)}><ChevronRight aria-hidden /></button>
+          </div>}
+        </PlacePhotoViewer>
+      </Dialog.Root>}
     </div>
   );
 }

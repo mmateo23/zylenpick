@@ -55,7 +55,10 @@ async function decodeWithHeicFallback(file: File) {
   }
 }
 
-export async function processScoutImage(file: File, options: { preserveTransparency?: boolean } = {}) {
+export async function processScoutImage(file: File, options: {
+  preserveTransparency?: boolean;
+  preservePanoramaDetail?: boolean;
+} = {}) {
   if (!file.type.startsWith("image/") && !isHeic(file)) {
     throw new Error("El archivo seleccionado no es una imagen compatible.");
   }
@@ -65,8 +68,11 @@ export async function processScoutImage(file: File, options: { preserveTranspare
   const sourceHeight = source instanceof ImageBitmap ? source.height : source.naturalHeight;
   if (!sourceWidth || !sourceHeight) throw new Error("La imagen no tiene un tamaño válido.");
 
+  const panorama = options.preservePanoramaDetail && sourceWidth / sourceHeight > 2;
+  const sizes = panorama ? [3200, 2560, 2000, MAX_SIDE] : [MAX_SIDE, 1440, 1280];
+  const targetBytes = panorama ? 800 * 1024 : TARGET_BYTES;
   let bestBlob: Blob | null = null;
-  for (const maxSide of [MAX_SIDE, 1440, 1280]) {
+  for (const maxSide of sizes) {
     const scale = Math.min(1, maxSide / Math.max(sourceWidth, sourceHeight));
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(sourceWidth * scale));
@@ -78,9 +84,9 @@ export async function processScoutImage(file: File, options: { preserveTranspare
     for (const quality of [0.82, 0.76, 0.7, 0.64]) {
       const candidate = await canvasToWebp(canvas, quality);
       bestBlob = candidate;
-      if (candidate.size <= TARGET_BYTES) break;
+      if (candidate.size <= targetBytes) break;
     }
-    if ((bestBlob && bestBlob.size <= TARGET_BYTES) || scale === 1) break;
+    if ((bestBlob && bestBlob.size <= targetBytes) || (!panorama && scale === 1)) break;
   }
 
   if (!bestBlob) {

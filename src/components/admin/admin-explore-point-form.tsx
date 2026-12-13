@@ -45,22 +45,24 @@ export function AdminExplorePointForm({
   const selectedPlace = routePlaces.find((place) => place.id === mapPlaceId);
   const [latitude, setLatitude] = useState(point?.latitude ?? "");
   const [longitude, setLongitude] = useState(point?.longitude ?? "");
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [imageOverlayOpacity, setImageOverlayOpacity] = useState(
     point?.imageOverlayOpacity ?? "8",
   );
 
   function selectPlace(id: string) {
+    if (id === mapPlaceId) return;
     setMapPlaceId(id);
     const place = routePlaces.find((item) => item.id === id);
     if (!place) return;
     if (!title) setTitle(place.name);
     if (!slugTouched) setSlug(toSlug(place.name));
-    if (!latitude && place.latitude !== null) setLatitude(String(place.latitude));
-    if (!longitude && place.longitude !== null) setLongitude(String(place.longitude));
+    setLatitude(place.latitude?.toString() ?? "");
+    setLongitude(place.longitude?.toString() ?? "");
   }
 
   return (
-    <form action={action} className="space-y-5 pb-24">
+    <form action={action} onSubmit={(event) => { if (uploadingPhoto) event.preventDefault(); }} className="space-y-5 pb-24">
       <section className="rounded-2xl border border-[#741314]/12 bg-[#FFF7E8] p-5 sm:p-7">
         <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#741314]/58">Parada</p>
         <h2 className="mt-2 text-xl font-semibold text-[#381932]">Lugar, orden y estado</h2>
@@ -110,7 +112,7 @@ export function AdminExplorePointForm({
         </div>
       </section>
 
-      <AdminExploreMediaField name="imageUrl" label="Fotografía principal" description="Fotografía documental de la parada. Se optimiza a WebP." kind="photo" scopeId={point?.id ?? routeId} initialUrl={point?.imageUrl} />
+      <AdminExploreMediaField name="imageUrl" label="Fotografía principal" description="Elige una foto del lugar o añade una nueva. Las subidas se optimizan a WebP." kind="photo" scopeId={point?.id ?? routeId} initialUrl={point?.imageUrl} suggestedPhotos={selectedPlace?.photoUrls} onBusyChange={setUploadingPhoto} />
       <section className="rounded-2xl border border-[#741314]/12 bg-[#FFF7E8] p-5 sm:p-7">
         <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_10rem] sm:items-end">
           <label className="block text-sm font-semibold text-[#381932]">Texto alternativo de la fotografía<input name="imageAlt" defaultValue={point?.imageAlt} className={fieldClassName} /></label>
@@ -155,7 +157,7 @@ export function AdminExplorePointForm({
 
       <div className="fixed inset-x-3 bottom-3 z-40 mx-auto flex max-w-xl items-center justify-between gap-3 rounded-2xl border border-[#741314]/16 bg-[#FFF7E8]/95 p-3 shadow-[0_18px_55px_rgba(36,17,14,0.18)] backdrop-blur sm:inset-x-auto sm:right-6">
         <p className="hidden text-xs font-medium text-[#381932]/62 sm:block">Los campos incompletos pueden guardarse como borrador.</p>
-        <button type="submit" className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#741314] px-5 text-sm font-bold text-[#FFF7E8] sm:w-auto"><Save aria-hidden="true" className="h-4 w-4" /> Guardar parada</button>
+        <button type="submit" disabled={uploadingPhoto} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#741314] px-5 text-sm font-bold text-[#FFF7E8] disabled:opacity-50 sm:w-auto"><Save aria-hidden="true" className="h-4 w-4" /> Guardar parada</button>
       </div>
     </form>
   );

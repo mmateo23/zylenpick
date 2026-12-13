@@ -3,6 +3,7 @@
 import {
   BookOpen,
   Check,
+  Expand,
   Headphones,
   LoaderCircle,
   Navigation,
@@ -14,7 +15,9 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Dialog } from "radix-ui";
 
+import { PlacePhotoViewer } from "@/components/venues-map/place-photo-viewer";
 import type { PublicExploreExperience } from "@/features/explore/types";
 import { captureExploreEvent } from "@/lib/analytics/posthog-events";
 import styles from "./explore-point-experience.module.css";
@@ -185,18 +188,24 @@ export function ExplorePointExperience({ experience, preview = false }: Props) {
     <main className={`public-light-theme ${styles.page}`}>
       <section className={styles.experience}>
         <figure className={styles.cover}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={point.imageUrl}
-            alt={point.imageAlt}
-            className="h-full w-full object-cover object-center saturate-[0.98] contrast-[1.02]"
-            fetchPriority="high"
-          />
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-[#5F0F10]"
-            style={{ opacity: point.imageOverlayOpacity / 100 }}
-          />
+          <Dialog.Root>
+          <Dialog.Trigger className={styles.photoFrame} aria-label="Ampliar fotografía de la parada">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={point.imageUrl}
+              alt={point.imageAlt}
+              className={styles.coverPhoto}
+              fetchPriority="high"
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-[#5F0F10]"
+              style={{ opacity: point.imageOverlayOpacity / 100 }}
+            />
+            <span className={styles.photoExpand} aria-hidden="true"><Expand size={18}/></span>
+          </Dialog.Trigger>
+          <PlacePhotoViewer src={point.imageUrl} alt={point.imageAlt} title={point.title} />
+          </Dialog.Root>
           <figcaption className="sr-only">
             {point.place.name}, {route.cityName}
           </figcaption>
@@ -204,7 +213,7 @@ export function ExplorePointExperience({ experience, preview = false }: Props) {
           <Link
             href="/"
             aria-label="Ir al inicio de Pickyalo"
-            className="absolute left-5 top-5 inline-flex items-center gap-2 rounded-full bg-[#FFF7E8] px-3 py-2 text-[#741314] shadow-[0_4px_18px_rgba(36,17,14,0.16)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFF7E8] sm:left-8 sm:top-8"
+            className={`${styles.coverBrand} inline-flex items-center gap-2 rounded-full bg-[#FFF7E8] px-3 py-1 text-[#741314] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFF7E8]`}
           >
             <Image
               src="/icons/pickyalo-app.svg"

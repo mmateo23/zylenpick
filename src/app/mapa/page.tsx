@@ -4,6 +4,7 @@ import { SiteHeader } from "@/components/layout/site-header";
 import { ZylenPickFooter } from "@/components/layout/zylenpick-footer";
 import { VenuesMap } from "@/components/venues-map/venues-map";
 import { getPublishedExploreMapEntries } from "@/features/explore/services/explore-service";
+import { collectExploreMapRoutes } from "@/features/explore/map-routes";
 import { getPublishedMapPlaces } from "@/features/map-places/services/map-places-service";
 import { getPublishedMapPlaceCategories } from "@/features/map-places/services/map-place-categories-service";
 import urban from "@/components/venues-map/urban-guide.module.css";
@@ -51,6 +52,7 @@ export default async function MapaPage(props: MapaPageProps) {
         ? {
             routeSlug: entry.routeSlug,
             routeName: entry.routeName,
+            position: entry.position,
             pointSlug: entry.pointSlug,
             pointTitle: entry.pointTitle,
             publicToken: entry.publicToken,
@@ -68,6 +70,7 @@ export default async function MapaPage(props: MapaPageProps) {
         accessToken={process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN ?? ""}
         venues={[]}
         places={placesWithExplore}
+        exploreRoutes={collectExploreMapRoutes(exploreEntries, placesWithExplore)}
         categories={categories}
         cityGuide
         initialPlaceSlug={searchParams?.lugar}

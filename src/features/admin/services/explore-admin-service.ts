@@ -85,6 +85,7 @@ export type ExplorePlaceOption = {
   longitude: number | null;
   status: "draft" | "review" | "published";
   isActive: boolean;
+  photoUrls?: string[];
 };
 
 export type ExploreCityOption = { id: string; name: string };
@@ -237,12 +238,16 @@ export async function getAdminExploreRouteById(id: string) {
 
 export async function getAdminExplorePlaceOptions(): Promise<ExplorePlaceOption[]> {
   const supabase = await createAdminDataClient();
-  const { data, error } = await supabase
+  const placeColumns = "id, city_id, name, category, latitude, longitude, status, is_active, cover_image_url, cities!inner(name)";
+  const withGallery = await supabase
     .from("map_places")
-    .select("id, city_id, name, category, latitude, longitude, status, is_active, cities!inner(name)")
+    .select(`${placeColumns}, gallery_image_urls` as const)
     .not("name", "is", null)
     .order("name")
     .limit(1000);
+  const { data, error } = withGallery.error?.message.includes("gallery_image_urls")
+    ? await supabase.from("map_places").select(placeColumns).not("name", "is", null).order("name").limit(1000)
+    : withGallery;
   if (error) throw new Error(`No se pudieron cargar los lugares: ${error.message}`);
   return data
     .filter((item): item is typeof item & { name: string; category: string } => Boolean(item.name && item.category))
@@ -256,6 +261,8 @@ export async function getAdminExplorePlaceOptions(): Promise<ExplorePlaceOption[
       longitude: item.longitude,
       status: item.status,
       isActive: item.is_active,
+      photoUrls: [...new Set([item.cover_image_url, ...("gallery_image_urls" in item && Array.isArray(item.gallery_image_urls) ? item.gallery_image_urls : [])]
+        .filter((url): url is string => typeof url === "string" && Boolean(url)))],
     }));
 }
 
@@ -459,6 +466,7 @@ export async function saveExploreRouteAction(routeId: string | null, formData: F
   if (result.error) throw new Error(`No se pudo guardar la ruta: ${result.error.message}`);
   revalidatePath("/panel/explora");
   revalidatePath("/explora", "layout");
+  revalidatePath("/mapa");
   redirect("/panel/explora");
 }
 
@@ -539,6 +547,7 @@ export async function saveExplorePointAction(
   if (result.error) throw new Error(`No se pudo guardar la parada: ${result.error.message}`);
   revalidatePath(`/panel/explora/${routeId}`);
   revalidatePath("/explora", "layout");
+  revalidatePath("/mapa");
   redirect(`/panel/explora/${routeId}`);
 }
 
@@ -556,6 +565,7 @@ export async function moveExplorePointAction(
   });
   if (error) throw new Error(`No se pudo ordenar la ruta: ${error.message}`);
   revalidatePath(`/panel/explora/${routeId}`);
+  revalidatePath("/mapa");
 }
 
 export async function saveExploreSponsorAction(sponsorId: string | null, formData: FormData) {

@@ -24,6 +24,7 @@ export type PublicMapPlace = {
   amenities: string[];
   isAccessible: boolean;
   coverImageUrl: string | null;
+  galleryImageUrls?: string[];
   markerImageUrl?: string | null;
   markerImageEnabled?: boolean | null;
   story: string | null;
@@ -36,6 +37,7 @@ export type PublicMapPlace = {
   explore?: {
     routeSlug: string;
     routeName: string;
+    position?: number;
     pointSlug: string;
     pointTitle: string;
     publicToken: string;

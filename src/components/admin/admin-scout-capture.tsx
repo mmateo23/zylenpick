@@ -172,7 +172,7 @@ export function AdminScoutCapture({
     try {
       const added = [];
       for (const file of files) {
-        const image = await processScoutImage(file);
+        const image = await processScoutImage(file, { preservePanoramaDetail: captureType === "place" });
         added.push(image);
         setImageProgress(Math.round(100 * added.length / files.length));
       }

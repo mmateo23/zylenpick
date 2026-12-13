@@ -16,6 +16,7 @@ import {
 
 import { AdminFormDisclosure } from "@/components/admin/admin-form-disclosure";
 import { AdminExploreMediaField } from "@/components/admin/admin-explore-media-field";
+import { AdminMapPlacePhotos } from "@/components/admin/admin-map-place-photos";
 import { mapPlaceSlug } from "@/features/map-places/publication";
 import { AdminPreviewLink } from "@/components/admin/admin-preview-link";
 import type { MapPlaceCategoryDefinition } from "@/features/map-places/categories";
@@ -530,13 +531,9 @@ export function AdminMapPlaceForm({
         </div>
       </section>
 
-      <AdminExploreMediaField
-        name="coverImageUrl"
-        label="Imagen principal del lugar"
-        description="Elige una foto de tu móvil u ordenador. Se reduce y optimiza a WebP antes de subirla. Después, guarda el lugar para aplicar el cambio."
-        kind="photo"
+      <AdminMapPlacePhotos
+        initialUrls={[initialValues?.coverImageUrl ?? "", ...(initialValues?.galleryImageUrls ?? [])]}
         scopeId={initialValues?.id || "map-place-draft"}
-        initialUrl={initialValues?.coverImageUrl ?? ""}
         onBusyChange={setUploadingImage}
       />
 

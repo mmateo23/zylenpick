@@ -310,6 +310,7 @@ export type Database = {
           thumbnail_image_url: string | null;
           marker_image_url: string | null;
           marker_image_enabled: boolean | null;
+          gallery_image_urls: string[] | null;
           story: string | null;
           opening_hours_note: string | null;
           accessibility_note: string | null;
@@ -353,6 +354,7 @@ export type Database = {
           thumbnail_image_url?: string | null;
           marker_image_url?: string | null;
           marker_image_enabled?: boolean | null;
+          gallery_image_urls?: string[] | null;
           story?: string | null;
           opening_hours_note?: string | null;
           accessibility_note?: string | null;
@@ -396,6 +398,7 @@ export type Database = {
           thumbnail_image_url?: string | null;
           marker_image_url?: string | null;
           marker_image_enabled?: boolean | null;
+          gallery_image_urls?: string[] | null;
           story?: string | null;
           opening_hours_note?: string | null;
           accessibility_note?: string | null;

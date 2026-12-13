@@ -23,6 +23,7 @@ type AdminExploreMediaFieldProps = {
   onInsert?: (url: string, description: string) => void;
   onBusyChange?: (busy: boolean) => void;
   markerEnabled?: boolean;
+  suggestedPhotos?: string[];
 };
 
 function uploadWithProgress(
@@ -65,7 +66,7 @@ async function prepareFile(file: File, kind: ExploreMediaKind) {
   if (file.size > maximum) {
     throw new Error(kind === "audio" ? "El audio supera 30 MB." : "El archivo supera 12 MB.");
   }
-  if (kind === "photo") return (await processScoutImage(file)).cover;
+  if (kind === "photo") return (await processScoutImage(file, { preservePanoramaDetail: true })).cover;
   if (kind === "map" && file.type !== "image/svg+xml") {
     return (await processScoutImage(file)).cover;
   }
@@ -84,6 +85,7 @@ export function AdminExploreMediaField({
   onInsert,
   onBusyChange,
   markerEnabled = false,
+  suggestedPhotos,
 }: AdminExploreMediaFieldProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [url, setUrl] = useState(initialUrl);
@@ -237,6 +239,23 @@ export function AdminExploreMediaField({
         ) : null}
       </div>
       {onInsert && url ? <button type="button" disabled={busy} onClick={() => { onInsert(url, imageDescription); setUploadedPath(null); setUrl(""); setImageDescription(""); }} className="mt-3 min-h-11 rounded-xl bg-[#741314] px-4 text-sm font-bold text-[#FFF7E8] disabled:opacity-50">Insertar en el relato</button> : null}
+      {suggestedPhotos?.length ? <div className="mt-4">
+        <p className="mb-2 text-sm font-semibold text-[#381932]">Usar una foto del lugar</p>
+        <ul className="flex flex-wrap gap-2">
+          {suggestedPhotos.map((photo, index) => <li key={photo}>
+            <button type="button" aria-label={`Usar foto ${index + 1} del lugar`} aria-pressed={url === photo} disabled={busy}
+              className="h-14 w-16 overflow-hidden rounded-lg border border-[#741314]/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#741314] aria-pressed:ring-2 aria-pressed:ring-[#741314]"
+              onClick={() => {
+                if (uploadedPath) void discardExploreUploadAction(uploadedPath);
+                setUploadedPath(null);
+                setUrl(photo);
+              }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={photo} alt="" className="h-full w-full object-cover" loading="lazy" decoding="async" />
+            </button>
+          </li>)}
+        </ul>
+      </div> : null}
       {error ? <p role="alert" className="mt-3 text-sm font-semibold text-rose-700">{error}</p> : null}
     </div>
   );

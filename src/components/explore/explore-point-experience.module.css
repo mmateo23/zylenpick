@@ -21,24 +21,29 @@
 }
 
 .cover {
-  position: relative;
+  display: grid;
+  grid-template-areas: "brand" "photo" "caption";
+  grid-template-rows: auto minmax(0, 1fr) auto;
   height: 100%;
   min-height: 0;
   overflow: hidden;
   border-radius: 24px 0 0 24px;
-  background: #741314;
+  background: #28151b;
 }
+.photoFrame { grid-area: photo; position: relative; min-width: 0; min-height: 0; cursor: zoom-in; }
+.photoFrame:focus-visible { outline-offset: -3px; outline-color: #fff7e8; }
+.photoExpand { position: absolute; right: 8px; bottom: 8px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: #fff7e8; background: #28151bec; }
+.coverPhoto { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; }
+.coverBrand { grid-area: brand; justify-self: start; min-height: 44px; margin: 8px 12px; }
 
 .photoCaption {
-  position: absolute;
-  bottom: 20px;
-  left: 20px;
-  right: 20px;
+  grid-area: caption;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   padding: 12px 16px;
+  margin: 8px 12px;
   border-radius: 8px;
   background: #fff7e8;
   color: #741314;
@@ -155,7 +160,7 @@
 .transcriptText { margin-top:16px; white-space:pre-line; font-size:16px; line-height:2; }
 .credits { margin-top:28px; padding-top:16px; border-top:1px solid #74131430; font-size:12px; line-height:1.6; color:#62463c; }
 .storyBody { max-width: 760px; margin: auto; padding: 28px 24px 56px; }
-.storyImage { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 16px; margin-bottom: 28px; }
+.storyImage { display: block; width: auto; max-width: 100%; height: auto; max-height: min(62dvh, 620px); margin: 0 auto 28px; border-radius: 12px; }
 .storyLead { font-family: Georgia, serif; font-size: 28px; line-height: 1.4; color: #741314; margin-block: 16px 28px; }
 .storyText { white-space: pre-line; font-size: 18px; line-height: 1.85; overflow-wrap:anywhere; }
 .storyText p { margin-block:0 1.3em; }
@@ -182,7 +187,7 @@
   .eyebrow { font-size:10px; }
   .playerControls { grid-template-columns:48px minmax(0,1fr) 44px; gap:0 12px; }
   .playerPlay { width:48px; height:48px; }
-  .photoCaption { bottom: 12px; left: 12px; right: 12px; padding: 10px 12px; }
+  .photoCaption { padding: 8px 12px; }
 }
 
 @media (max-height:740px) and (max-width:1023px) {

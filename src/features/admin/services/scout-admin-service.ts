@@ -271,6 +271,10 @@ export async function createScoutDraftAction(
     let venueId: string | undefined;
 
     if (captureType === "place") {
+      const bucket = supabase.storage.from(STORAGE_BUCKET);
+      const galleryImageUrls = expected.slice(2).map((name) =>
+        bucket.getPublicUrl(`${storageDirectory}/${name}`).data.publicUrl,
+      );
       const payload: Database["public"]["Tables"]["map_places"]["Insert"] = {
         id: uploadId,
         city_id: cityId,
@@ -282,6 +286,7 @@ export async function createScoutDraftAction(
         longitude,
         location_accuracy_m: locationAccuracyM,
         cover_image_url: coverUrlData.publicUrl,
+        gallery_image_urls: galleryImageUrls,
         thumbnail_image_url: thumbnailUrlData.publicUrl,
         opening_hours_note: optionalText(formData, "availability", 260),
         source_note: optionalText(formData, "note", 600),
@@ -295,7 +300,12 @@ export async function createScoutDraftAction(
         verified_at: null,
         verified_by: null,
       };
-      ({ error: insertError } = await supabase.from("map_places").insert(payload));
+      const { error } = await supabase.from("map_places").insert(payload);
+      insertError = error;
+      if (error?.code === "PGRST204" && error.message.includes("gallery_image_urls")) {
+        delete payload.gallery_image_urls;
+        ({ error: insertError } = await supabase.from("map_places").insert(payload));
+      }
     } else if (captureType === "venue") {
       const venueName = optionalText(formData, "name", 140) ?? "Local pendiente";
       const payload: Database["public"]["Tables"]["venues"]["Insert"] = {

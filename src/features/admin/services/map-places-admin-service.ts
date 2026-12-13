@@ -20,6 +20,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/database";
 import { removeScoutMedia } from "@/features/admin/services/scout-storage-cleanup";
 import { mapPlaceSlug, saveWithMapPlaceSlug } from "@/features/map-places/publication";
+import { scoutExtraNames, scoutPhotoLimit } from "@/features/scout/capture-options";
 
 export type MapPlaceCityOption = {
   id: string;
@@ -75,6 +76,7 @@ export type AdminMapPlaceFormValues = {
   name: string;
   description: string;
   coverImageUrl: string;
+  galleryImageUrls?: string[];
   markerImageUrl?: string;
   markerImageEnabled?: boolean;
   story: string;
@@ -137,7 +139,7 @@ function parseOptionalPositiveNumber(value: string) {
 }
 
 function validateOptionalUrl(value: string, label: string, allowLocalPath = false) {
-  if (!value || (allowLocalPath && value.startsWith("/"))) return;
+  if (!value || (allowLocalPath && /^\/(?![/\\])/.test(value))) return;
 
   try {
     const url = new URL(value);
@@ -164,6 +166,7 @@ function normalizeFormData(formData: FormData): AdminMapPlaceFormValues {
     name: String(formData.get("name") ?? "").trim(),
     description: String(formData.get("description") ?? "").trim(),
     coverImageUrl: String(formData.get("coverImageUrl") ?? "").trim(),
+    galleryImageUrls: [...new Set(formData.getAll("galleryImageUrls").map((value) => String(value).trim()).filter(Boolean))],
     markerImageUrl: String(formData.get("markerImageUrl") ?? "").trim(),
     markerImageEnabled: formData.get("markerImageEnabled") === "on",
     story: String(formData.get("story") ?? "").trim(),
@@ -214,6 +217,12 @@ function validateValues(
   }
 
   validateOptionalUrl(values.coverImageUrl, "La imagen principal", true);
+  if ((values.galleryImageUrls?.length ?? 0) >= scoutPhotoLimit) {
+    throw new Error(`El lugar admite hasta ${scoutPhotoLimit} fotos incluida la portada.`);
+  }
+  for (const url of values.galleryImageUrls ?? []) {
+    validateOptionalUrl(url, "La fotografía", true);
+  }
   validateOptionalUrl(values.sourceUrl, "El enlace oficial");
   if (values.markerImageEnabled && !values.markerImageUrl) {
     throw new Error("Sube un PNG antes de activar el marcador personalizado.");
@@ -278,6 +287,7 @@ function toPayload(values: AdminMapPlaceFormValues, iconName: string) {
     name: values.name,
     description: values.description || null,
     cover_image_url: values.coverImageUrl || null,
+    gallery_image_urls: values.galleryImageUrls?.filter((url) => url !== values.coverImageUrl) ?? [],
     marker_image_url: values.markerImageUrl || null,
     marker_image_enabled: values.markerImageEnabled ?? false,
     story: values.story || null,
@@ -495,18 +505,32 @@ export async function getAdminMapPlacesSummary(): Promise<AdminMapPlacesSummary>
 
 export async function getAdminMapPlaceById(id: string): Promise<(AdminMapPlaceFormValues & { captureMethod: string }) | null> {
   const supabase = await createAdminReadClient();
-  const { data, error } = await supabase
+  const placeColumns = "id, city_id, parent_place_id, slug, name, description, category, geometry_type, geometry, latitude, longitude, location_accuracy_m, amenities, is_accessible, cover_image_url, marker_image_url, marker_image_enabled, story, opening_hours_note, accessibility_note, source_label, source_url, plan_role, is_plan_candidate, source, source_note, status, is_active, sort_order, access_type, capture_method";
+  const withGallery = await supabase
     .from("map_places")
-    .select(
-      "id, city_id, parent_place_id, slug, name, description, category, geometry_type, geometry, latitude, longitude, location_accuracy_m, amenities, is_accessible, cover_image_url, marker_image_url, marker_image_enabled, story, opening_hours_note, accessibility_note, source_label, source_url, plan_role, is_plan_candidate, source, source_note, status, is_active, sort_order, access_type, capture_method",
-    )
+    .select(`${placeColumns}, gallery_image_urls` as const)
     .eq("id", id)
     .maybeSingle();
+  const { data, error } = withGallery.error?.message.includes("gallery_image_urls")
+    ? await supabase.from("map_places").select(placeColumns).eq("id", id).maybeSingle()
+    : withGallery;
   if (error) {
     if (isMissingTableError(error.message)) return null;
     throw new Error(`No se pudo cargar el lugar: ${error.message}`);
   }
   if (!data) return null;
+  const savedGallery = "gallery_image_urls" in data && Array.isArray(data.gallery_image_urls)
+    ? data.gallery_image_urls as string[] : null;
+  let galleryImageUrls = savedGallery ?? [];
+  if (savedGallery === null && data.capture_method === "scout") {
+    const bucket = supabase.storage.from("pickyalo-media");
+    const path = `map-places/${data.id}`;
+    const { data: files, error: storageError } = await bucket.list(path, { limit: 100 });
+    if (storageError) throw new Error("No se pudieron cargar las fotos de esta captura. Vuelve a abrir la ficha.");
+    const names = new Set(files.map((file) => file.name));
+    galleryImageUrls = scoutExtraNames(scoutPhotoLimit - 1).filter((file) => names.has(file))
+      .map((file) => bucket.getPublicUrl(`${path}/${file}`).data.publicUrl);
+  }
 
   return {
     id: data.id,
@@ -517,6 +541,7 @@ export async function getAdminMapPlaceById(id: string): Promise<(AdminMapPlaceFo
     name: data.name ?? "",
     description: data.description ?? "",
     coverImageUrl: data.cover_image_url ?? "",
+    galleryImageUrls,
     markerImageUrl: data.marker_image_url ?? "",
     markerImageEnabled: data.marker_image_enabled ?? undefined,
     story: data.story ?? "",
@@ -626,6 +651,7 @@ export async function updateMapPlaceAction(id: string, formData: FormData) {
   const iconName = await getCategoryIcon(supabase, values.category);
   await validateParentPlace(supabase, values, id);
   const payload: Database["public"]["Tables"]["map_places"]["Update"] = toPayload(values, iconName);
+  if ((values.coverImageUrl || null) !== currentPlace.cover_image_url) payload.thumbnail_image_url = null;
   if (!values.markerImageUrl && currentPlace.marker_image_enabled === null) {
     payload.marker_image_enabled = null;
   }

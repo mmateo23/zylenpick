@@ -5,6 +5,9 @@ import urban from "./urban-guide.module.css";
 import { paintUrbanDirection, type UrbanDirection } from "./urban-directions";
 import dynamic from "next/dynamic";
 import { UrbanHud } from "./urban-hud";
+import { useWalkingRoute } from "./use-walking-route";
+import { WalkingRoutePanel } from "./walking-route-panel";
+import type { ExploreMapRoute } from "@/features/explore/map-routes";
 import { frameUrbanPlace, mountUrbanPlaces, paintUrbanAtlas } from "./urban-atlas";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -16,6 +19,9 @@ import { Accessibility, ArrowUpRight, BusFront, Clock3, Headphones, Info, ListFi
 
 import { WeatherMapHero } from "./weather-map-hero";
 import { TransitStopSheet } from "./transit-stop-sheet";
+import { containsMapPoint } from "@/features/map-places/geometry";
+import { getPlacePresentation } from "@/features/map-places/presentation";
+import { UrbanPlaceDetail } from "./urban-place-detail";
 import { PlacePost } from "@/components/map-places/place-post";
 import { NativeDirectionsLink } from "@/components/maps/native-directions-link";
 import { ManualLocationPicker } from "@/components/location/manual-location-picker";
@@ -87,6 +93,7 @@ type VenuesMapProps = {
   initialFilter?: string;
   autoLocate?: boolean;
   initialExploreOnly?: boolean;
+  exploreRoutes?: ExploreMapRoute[];
   initialTransitLine?: string;
   discoverTransitStops?: boolean;
   initialTransitDirection?: string;
@@ -531,6 +538,7 @@ export function VenuesMap({
   initialFilter,
   autoLocate = false,
   initialExploreOnly = false,
+  exploreRoutes,
   initialTransitLine,
   discoverTransitStops = true,
   initialTransitDirection,
@@ -606,6 +614,12 @@ export function VenuesMap({
   const [locationMessage, setLocationMessage] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
   const [manualLocationOpen, setManualLocationOpen] = useState(false);
+  const [routeOriginOpen, setRouteOriginOpen] = useState(false);
+  const walking = useWalkingRoute(mapRef, mapReady, accessToken, night, (origin) => {
+    hasCenteredOnUserRef.current = true;
+    setUserLocation(origin);
+  });
+  const cancelWalking = walking.cancel;
   const [openPlace, setOpenPlace] = useState<PublicMapPlace | null>(null);
   const [transitStopName, setTransitStopName] = useState<string | null>(null);
   const [transitRouteOptions, setTransitRouteOptions] = useState<TransitLineRoute[]>([]);
@@ -618,6 +632,23 @@ export function VenuesMap({
   } | null>(null);
   const lastTrackedOpenPlaceRef = useRef<string | null>(null);
 
+  function startWalking(place: PublicMapPlace) {
+    setOpenPlace(null);
+    setTransitStopName(null);
+    setActiveTransitRoute(null);
+    setLocationMessage(null);
+    setSelection({ type: "place", item: place });
+    walking.start(place);
+  }
+
+  function closeWalking() {
+    walking.cancel();
+    requestAnimationFrame(() => {
+      const control = mapRef.current?.getContainer().closest(".pickyalo-map-viewport")?.querySelector<HTMLButtonElement>('[aria-label="Buscar y explorar lugares"]');
+      control?.focus({ preventScroll: true });
+    });
+  }
+
   const showTransitScheduleRoute = useCallback((schedule: TransitStopSchedule) => {
     void loadUrbanosTalaveraDataset().then((dataset) => {
       const routes = getTransitLineRoutes(dataset, schedule.line);
@@ -626,13 +657,14 @@ export function VenuesMap({
         route.direction === schedule.direction && route.stops.join("\u0000") === signature,
       ) ?? routes.find((route) => route.direction === schedule.direction) ?? routes[0];
       if (!selected) return;
+      cancelWalking();
       setTransitRouteOptions(routes);
       setActiveTransitRoute(selected);
       setTransitStopName(null);
       setSelection(null);
       setMobileSelectionOpen(false);
     });
-  }, []);
+  }, [cancelWalking]);
 
   useEffect(() => {
     if (!openPlace) {
@@ -905,12 +937,13 @@ export function VenuesMap({
   }, [immersiveFiltersOpen, isImmersive]);
 
   const pickUrbanPlace = useCallback((place: PublicMapPlace) => {
+    cancelWalking();
     setTransitStopName(null);
     setQuickPlanOpen(false);
     setSelection({ type: "place", item: place });
     setMobileSelectionOpen(true);
     if (mapRef.current) frameUrbanPlace(mapRef.current,place,perspectiveRef.current);
-  }, []);
+  }, [cancelWalking]);
 
   useEffect(() => {
     if (!accessToken || !mapContainerRef.current || venues.length + places.length === 0) return;
@@ -2100,8 +2133,15 @@ export function VenuesMap({
               {cityGuide && <UrbanHud
                 direction={direction}
                 city={places[0]?.city.name ?? "Talavera de la Reina"} places={visiblePlaces} categories={availableCategories}
+                routes={exploreRoutes}
                 hasStories={hasExplorePoints} filter={filter} onFilter={selectMapFilter}
-                selected={selection?.type === "place" ? selection.item : null} onPick={pickUrbanPlace}
+                selected={selection?.type === "place" ? selection.item : null} detailOpen={Boolean(openPlace)} detailOpen={Boolean(openPlace)}
+                onPick={pickUrbanPlace}
+                onWalk={mapReady ? startWalking : undefined}
+                walkingPanel={walking.state && !openPlace && <WalkingRoutePanel state={walking.state}
+                  onClose={closeWalking} onChooseOrigin={() => setRouteOriginOpen(true)}
+                  onLocate={() => { if (walking.state) void walking.calculate(walking.state.place, undefined, true); }}
+                  onRetry={() => { if (walking.state?.origin) void walking.calculate(walking.state.place, walking.state.origin); }}/>}
                 onClose={()=>{setSelection(null);setMobileSelectionOpen(false);}}
                 onRead={()=>{if(selection?.type==="place") setOpenPlace(selection.item);}}
                 locate={focusUserLocation} locating={locating} satellite={mapView==="satellite"}
@@ -2529,16 +2569,25 @@ export function VenuesMap({
         @keyframes pickyalo-user-location-pulse { 0% { opacity:.78; transform:scale(.72); } 72%,100% { opacity:0; transform:scale(1.42); } }
         @media (prefers-reduced-motion: reduce) { .pickyalo-map-marker,.pickyalo-transit-lines-marker { transition:none; } .pickyalo-map-marker.is-active,.pickyalo-map-selection-sheet,.pickyalo-map-filter-panel,.pickyalo-weather-precipitation > span,.pickyalo-map-user-marker__pulse { animation:none; } }
       `}</style>
-      {openPlace && cityGuide && (openPlace.category === "mural" || openPlace.category === "monument" || openPlace.explore) ? (
+      {openPlace && cityGuide && getPlacePresentation(openPlace) === "signature" ? (
         <UrbanExhibit key={openPlace.id} place={openPlace} places={places} night={night}
           category={getMapPlaceCategory(openPlace.category,categories).label} distance={openPlaceDistance}
-          onRead={setOpenPlace} onClose={()=>setOpenPlace(null)}/>
+          onRead={setOpenPlace} onClose={()=>setOpenPlace(null)} onWalk={mapReady ? startWalking : undefined}/>
+      ) : openPlace && cityGuide ? (
+        <UrbanPlaceDetail key={openPlace.id} place={openPlace}
+          detail={getPlacePresentation(openPlace) === "essential" ? "essential" : "discover"}
+          category={getMapPlaceCategory(openPlace.category, categories).label}
+          distance={openPlaceDistance} night={night}
+          inside={openPlace.geometry ? places.filter(point => point.geometryType === "point" && point.city.slug === openPlace.city.slug && containsMapPoint(openPlace.geometry!, [point.longitude, point.latitude])) : []}
+          onWalk={mapReady ? startWalking : undefined}
+          onPlace={point => { pickUrbanPlace(point); setOpenPlace(point); }} onClose={() => setOpenPlace(null)}/>
       ) : openPlace ? (
         <PlacePost
           place={openPlace}
           category={getMapPlaceCategory(openPlace.category, categories)}
           distance={openPlaceDistance}
           nearbyVenue={nearestVenue}
+          onWalk={cityGuide && mapReady ? startWalking : undefined}
           onClose={() => setOpenPlace(null)}
         />
       ) : null}
@@ -2549,13 +2598,17 @@ export function VenuesMap({
           onViewRoute={showTransitScheduleRoute}
         />
       ) : null}
-      {manualLocationOpen ? (
+      {manualLocationOpen || routeOriginOpen ? (
         <ManualLocationPicker
           accessToken={accessToken}
-          center={{ latitude: defaultCenter[1], longitude: defaultCenter[0] }}
+          center={routeOriginOpen && walking.state ? walking.state.place : { latitude: defaultCenter[1], longitude: defaultCenter[0] }}
           currentLocation={userLocation}
-          onClose={() => setManualLocationOpen(false)}
+          onClose={() => { setManualLocationOpen(false); setRouteOriginOpen(false); }}
           onConfirm={(location) => {
+            if (routeOriginOpen && walking.state) {
+              void walking.calculate(walking.state.place, location);
+              return;
+            }
             setUserLocation(location);
             setLocationMessage("Tu punto de partida está marcado en el mapa.");
             hasCenteredOnUserRef.current = true;
