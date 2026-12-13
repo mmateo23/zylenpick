@@ -26,9 +26,9 @@ import {
 } from "@/features/admin/services/venue-qr-admin-service";
 
 type AdminVenueQrPageProps = {
-  params: {
+  params: Promise<{
     venueId: string;
-  };
+  }>;
 };
 
 type QrSectionStatus = "visible" | "conditional" | "scheduled" | "hidden";
@@ -143,9 +143,8 @@ function toDateTimeLocal(value: string | null) {
   return Number.isNaN(date.getTime()) ? "" : date.toISOString().slice(0, 16);
 }
 
-export default async function AdminVenueQrPage({
-  params,
-}: AdminVenueQrPageProps) {
+export default async function AdminVenueQrPage(props: AdminVenueQrPageProps) {
+  const params = await props.params;
   const settings = await getAdminVenueQrSettings(params.venueId);
   if (!settings) notFound();
 

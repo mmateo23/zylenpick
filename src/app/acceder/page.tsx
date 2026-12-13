@@ -11,12 +11,13 @@ export const metadata: Metadata = getNoIndexMetadata({
 });
 
 type LoginPageProps = {
-  searchParams?: {
+  searchParams?: Promise<{
     next?: string;
-  };
+  }>;
 };
 
-export default async function LoginPage({ searchParams }: LoginPageProps) {
+export default async function LoginPage(props: LoginPageProps) {
+  const searchParams = await props.searchParams;
   const user = await getCurrentUser();
   const nextPath = searchParams?.next ?? "/cuenta";
 

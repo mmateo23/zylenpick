@@ -100,7 +100,7 @@ export async function getActiveSiteChips(): Promise<SiteChip[]> {
     return [];
   }
 
-  const supabase = createSupabaseServerClient();
+  const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("site_chips")
     .select(

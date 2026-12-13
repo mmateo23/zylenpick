@@ -144,3 +144,22 @@
   .shell[data-direction] .search svg:last-child {display:none}
   .shell[data-direction] .search span {font-size:13px}
 }
+
+.page :global(.urban-landmark-art) {display:none;pointer-events:none}
+.page :global(.urban-marker[data-landmark=true][data-landmark-ready=true]:not([data-separated]) .urban-landmark-art) {
+  display:block;position:absolute;bottom:calc(100% + 2px);left:50%;transform:translateX(-50%);
+  width:clamp(62px,10vw,83px);max-width:none;aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 3px 4px #24110e77)
+}
+.page :global(.urban-marker[data-landmark=true][data-landmark-ready=true]:not([data-separated]))::after {display:none}
+.page :global(button.urban-marker[data-landmark=true][data-landmark-ready=true]:not([data-separated])) {
+  background:transparent!important;border-color:transparent!important;box-shadow:none!important;
+  overflow:visible;outline:none;
+}
+.page :global(.urban-marker[data-landmark=true][data-landmark-ready=true] > :is(.pickyalo-map-marker-photo,.pickyalo-map-marker-icon,svg)) {visibility:hidden}
+.page :global(.urban-marker[data-landmark=true][data-landmark-ready=true]:not([data-separated]) > .urban-landmark-art) {
+  bottom:calc(50% - 19px);width:clamp(92px,12vw,110px);pointer-events:auto;
+}
+.page :global(.urban-marker[data-landmark=true][data-landmark-ready=true].is-active > .urban-landmark-art),
+.page :global(.urban-marker[data-landmark=true][data-landmark-ready=true]:focus-visible > .urban-landmark-art) {
+  filter:drop-shadow(0 1px 2px #fff7e8) drop-shadow(0 4px 5px #24110e);
+}

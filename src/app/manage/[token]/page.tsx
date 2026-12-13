@@ -12,7 +12,8 @@ export const metadata: Metadata = {
   referrer: "no-referrer",
 };
 
-export default async function ManagePage({ params }: { params: { token: string } }) {
+export default async function ManagePage(props: { params: Promise<{ token: string }> }) {
+  const params = await props.params;
   const venue = await readManagedVenue(params.token);
   if (!venue) notFound();
   return <ManageVenuePanel initialVenue={venue} token={params.token} />;

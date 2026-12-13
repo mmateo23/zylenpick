@@ -81,7 +81,7 @@ export async function getFeedItems(): Promise<FeedItem[]> {
   }
 
   try {
-    const supabase = createSupabaseServerClient();
+    const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase
       .from("posts")
       .select(

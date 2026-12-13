@@ -199,7 +199,7 @@ export async function getVenuesForMap(): Promise<VenueMapItem[]> {
     return [];
   }
 
-  const supabase = createSupabaseServerClient();
+  const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("venues")
     .select(

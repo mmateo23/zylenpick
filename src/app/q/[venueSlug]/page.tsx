@@ -13,17 +13,16 @@ import { getSiteUrl } from "@/lib/seo";
 export const revalidate = 900;
 
 type VenueQrPageProps = {
-  params: {
+  params: Promise<{
     venueSlug: string;
-  };
-  searchParams?: {
+  }>;
+  searchParams?: Promise<{
     previewSponsor?: string;
-  };
+  }>;
 };
 
-export async function generateMetadata({
-  params,
-}: VenueQrPageProps): Promise<Metadata> {
+export async function generateMetadata(props: VenueQrPageProps): Promise<Metadata> {
+  const params = await props.params;
   const venue = await getVenueDetailsBySlug(params.venueSlug);
 
   if (!venue || !venue.qrEnabled) {
@@ -87,10 +86,9 @@ export async function generateMetadata({
   };
 }
 
-export default async function VenueQrPage({
-  params,
-  searchParams,
-}: VenueQrPageProps) {
+export default async function VenueQrPage(props: VenueQrPageProps) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   const venue = await getVenueDetailsBySlug(params.venueSlug);
   if (!venue || !venue.qrEnabled) notFound();
 

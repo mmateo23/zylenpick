@@ -6,6 +6,7 @@ export const metadata: Metadata = {
   title: "La entrada secreta",
   robots: { index: false, follow: false },
 };
-export default function EntrancePage({ searchParams }: { searchParams: { next?: string } }) {
+export default async function EntrancePage(props: { searchParams: Promise<{ next?: string }> }) {
+  const searchParams = await props.searchParams;
   return <SecretEntrance destination={safeAccessDestination(searchParams.next)} />;
 }

@@ -19,7 +19,7 @@ export const metadata: Metadata = getBaseMetadata({
 });
 
 type MapaPageProps = {
-  searchParams?: {
+  searchParams?: Promise<{
     estilo?: string;
     lugar?: string;
     localizar?: string;
@@ -29,10 +29,11 @@ type MapaPageProps = {
     direccion?: string;
     desde?: string;
     hasta?: string;
-  };
+  }>;
 };
 
-export default async function MapaPage({ searchParams }: MapaPageProps) {
+export default async function MapaPage(props: MapaPageProps) {
+  const searchParams = await props.searchParams;
   const direction = readUrbanDirection(searchParams?.estilo);
   const [places, categories, exploreEntries] = await Promise.all([
     getPublishedMapPlaces(),

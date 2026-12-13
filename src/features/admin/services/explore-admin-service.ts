@@ -14,6 +14,7 @@ import type {
   PublicExploreExperience,
 } from "@/features/explore/types";
 import type { Database } from "@/types/database";
+import { isTransparentMarkerPng } from "@/features/map-places/marker-image";
 
 const STORAGE_BUCKET = "pickyalo-media";
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -580,10 +581,11 @@ export async function saveExploreSponsorAction(sponsorId: string | null, formDat
   redirect("/panel/explora/patrocinadores");
 }
 
-type ExploreUploadKind = "photo" | "map" | "audio" | "logo";
+type ExploreUploadKind = "photo" | "map" | "audio" | "logo" | "marker";
 
 const uploadExtensions: Record<ExploreUploadKind, Record<string, string>> = {
   photo: { "image/webp": "webp" },
+  marker: { "image/png": "png" },
   logo: { "image/webp": "webp", "image/png": "png", "image/jpeg": "jpg" },
   map: {
     "image/webp": "webp",
@@ -642,6 +644,7 @@ export async function finalizeExploreUploadAction(
 
   const limits: Record<ExploreUploadKind, number> = {
     photo: 4 * 1024 * 1024,
+    marker: 4 * 1024 * 1024,
     logo: 4 * 1024 * 1024,
     map: 12 * 1024 * 1024,
     audio: 30 * 1024 * 1024,
@@ -649,6 +652,11 @@ export async function finalizeExploreUploadAction(
   if (data.size > limits[kind]) {
     await supabase.storage.from(STORAGE_BUCKET).remove([path]);
     return { ok: false as const, error: "El archivo supera el tamaño permitido." };
+  }
+
+  if (kind === "marker" && (!path.endsWith(".png") || !isTransparentMarkerPng(await data.arrayBuffer()))) {
+    await supabase.storage.from(STORAGE_BUCKET).remove([path]);
+    return { ok: false as const, error: "Usa un PNG con transparencia de hasta 1024 px por lado." };
   }
 
   if (path.toLowerCase().endsWith(".svg")) {

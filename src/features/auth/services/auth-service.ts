@@ -25,7 +25,7 @@ export async function getCurrentUser() {
     return null;
   }
 
-  const supabase = createSupabaseServerClient();
+  const supabase = await createSupabaseServerClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -40,7 +40,7 @@ export async function getCurrentProfile(): Promise<UserProfile | null> {
     return null;
   }
 
-  const supabase = createSupabaseServerClient();
+  const supabase = await createSupabaseServerClient();
   const { data } = await supabase
     .from("profiles")
     .select("id, email, full_name, role")
@@ -68,7 +68,7 @@ export async function getOwnedVenuesForCurrentUser(): Promise<OwnedVenue[]> {
     return [];
   }
 
-  const supabase = createSupabaseServerClient();
+  const supabase = await createSupabaseServerClient();
   const { data } = await supabase
     .from("venue_memberships")
     .select(

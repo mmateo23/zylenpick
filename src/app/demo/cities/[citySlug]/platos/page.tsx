@@ -17,19 +17,18 @@ import { isSupabaseConfigured } from "@/lib/supabase/config";
 export const revalidate = 1800;
 
 type DemoCityDishesPageProps = {
-  params: {
+  params: Promise<{
     citySlug: string;
-  };
-  searchParams?: {
+  }>;
+  searchParams?: Promise<{
     category?: string;
     view?: string;
-  };
+  }>;
 };
 
-export default async function DemoCityDishesPage({
-  params,
-  searchParams,
-}: DemoCityDishesPageProps) {
+export default async function DemoCityDishesPage(props: DemoCityDishesPageProps) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   if (!isSupabaseConfigured()) {
     return (
       <SiteShell>

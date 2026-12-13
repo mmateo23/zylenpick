@@ -23,7 +23,7 @@ export async function getVenueQrSponsor(
 ): Promise<VenueQrSponsor | null> {
   if (!isSupabaseConfigured()) return null;
 
-  const supabase = createSupabaseServerClient();
+  const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("venue_qr_promotions")
     .select(

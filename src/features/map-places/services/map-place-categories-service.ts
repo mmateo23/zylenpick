@@ -2,7 +2,7 @@ import { mapPlaceCategories, type MapPlaceCategoryDefinition } from "@/features/
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export async function getPublishedMapPlaceCategories(): Promise<MapPlaceCategoryDefinition[]> {
-  const supabase = createSupabaseServerClient();
+  const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("map_place_categories")
     .select("slug, name, icon_name, is_active, sort_order")

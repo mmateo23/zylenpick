@@ -15,16 +15,15 @@ import {
 } from "@/features/admin/services/venues-admin-service";
 
 type AdminVenueEditPageProps = {
-  searchParams?: { vista?: string; guardado?: string };
-  params: {
+  searchParams?: Promise<{ vista?: string; guardado?: string }>;
+  params: Promise<{
     venueId: string;
-  };
+  }>;
 };
 
-export default async function AdminVenueEditPage({
-  params,
-  searchParams,
-}: AdminVenueEditPageProps) {
+export default async function AdminVenueEditPage(props: AdminVenueEditPageProps) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   const isHoursView = searchParams?.vista === "horarios";
   const [cities, venue, previewHref] = await Promise.all([
     isHoursView ? Promise.resolve([]) : getAdminCities(),

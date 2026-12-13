@@ -12,15 +12,14 @@ import {
 import { getAdminVenuePublicHref } from "@/features/admin/services/venues-admin-service";
 
 type AdminMenuItemEditPageProps = {
-  params: {
+  params: Promise<{
     venueId: string;
     menuItemId: string;
-  };
+  }>;
 };
 
-export default async function AdminMenuItemEditPage({
-  params,
-}: AdminMenuItemEditPageProps) {
+export default async function AdminMenuItemEditPage(props: AdminMenuItemEditPageProps) {
+  const params = await props.params;
   const [venue, menuItem, venuePreviewHref] = await Promise.all([
     requireAdminVenueContext(params.venueId),
     getAdminMenuItemById(params.venueId, params.menuItemId),

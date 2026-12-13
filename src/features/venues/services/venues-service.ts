@@ -264,7 +264,7 @@ export async function getCityBySlug(
     return null;
   }
 
-  const supabase = createSupabaseServerClient();
+  const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("cities")
     .select("id, slug, name, region, hero_image_url, hero_video_url")
@@ -323,7 +323,7 @@ export async function getVenuesByCitySlug(
     return [];
   }
 
-  const supabase = createSupabaseServerClient();
+  const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("venues")
     .select(
@@ -381,7 +381,7 @@ export async function getVenueDetails(
     return null;
   }
 
-  const supabase = createSupabaseServerClient();
+  const supabase = await createSupabaseServerClient();
   let venueQuery = supabase
     .from("venues")
     .select(
@@ -720,7 +720,7 @@ export async function getHomeShowcase(): Promise<{
     };
   }
 
-  const supabase = createSupabaseServerClient();
+  const supabase = await createSupabaseServerClient();
   const { data, error, status } = await supabase
     .from("menu_items")
     .select(

@@ -10,9 +10,9 @@ import {
 import { getJoinInterestLabel } from "@/features/join/join-interest";
 
 type AdminJoinRequestDetailPageProps = {
-  params: {
+  params: Promise<{
     requestId: string;
-  };
+  }>;
 };
 
 function formatDate(value: string) {
@@ -64,9 +64,8 @@ function DetailRow({
   );
 }
 
-export default async function AdminJoinRequestDetailPage({
-  params,
-}: AdminJoinRequestDetailPageProps) {
+export default async function AdminJoinRequestDetailPage(props: AdminJoinRequestDetailPageProps) {
+  const params = await props.params;
   const joinRequest = await requireAdminJoinRequest(params.requestId);
   const approveAction = updateJoinRequestStatusAction.bind(
     null,

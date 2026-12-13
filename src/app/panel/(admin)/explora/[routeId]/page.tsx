@@ -15,7 +15,8 @@ import {
   saveExploreRouteAction,
 } from "@/features/admin/services/explore-admin-service";
 
-export default async function EditExploreRoutePage({ params }: { params: { routeId: string } }) {
+export default async function EditExploreRoutePage(props: { params: Promise<{ routeId: string }> }) {
+  const params = await props.params;
   const [route, points, cities, sponsors] = await Promise.all([
     getAdminExploreRouteById(params.routeId),
     getAdminExplorePoints(params.routeId),

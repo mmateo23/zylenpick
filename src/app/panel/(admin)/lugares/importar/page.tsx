@@ -10,18 +10,19 @@ import {
 } from "@/features/admin/services/openstreetmap-import-service";
 
 type ImportPlacesPageProps = {
-  searchParams?: Record<string, string | string[] | undefined>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
 };
 
 function readParam(
-  searchParams: ImportPlacesPageProps["searchParams"],
+  searchParams: Awaited<ImportPlacesPageProps["searchParams"]>,
   key: string,
 ) {
   const value = searchParams?.[key];
   return Array.isArray(value) ? value[0] ?? "" : value ?? "";
 }
 
-export default async function ImportPlacesPage({ searchParams }: ImportPlacesPageProps) {
+export default async function ImportPlacesPage(props: ImportPlacesPageProps) {
+  const searchParams = await props.searchParams;
   const cities = await getMapPlaceCities();
   const requestedCityId = readParam(searchParams, "cityId");
   const selectedCity =

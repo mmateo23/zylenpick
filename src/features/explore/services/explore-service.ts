@@ -47,7 +47,7 @@ function completePoint(point: Record<string, unknown>): point is CompletePointRo
 
 export const getPublishedExploreMapEntries = cache(
   async (): Promise<PublicExploreMapEntry[]> => {
-    const supabase = createSupabaseServerClient();
+    const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase
       .from("explore_route_points")
       .select(
@@ -124,7 +124,7 @@ function toPublicPoint(
 
 async function getSponsor(id: string | null): Promise<ExploreSponsor | null> {
   if (!id) return null;
-  const supabase = createSupabaseServerClient();
+  const supabase = await createSupabaseServerClient();
   const { data } = await supabase
     .from("explore_sponsors")
     .select("id, name, logo_url, short_message, link_url")
@@ -150,7 +150,7 @@ export const getPublicExploreExperience = cache(
   ): Promise<PublicExploreExperience | null> => {
     if (!routeSlug || !pointSlug || !publicToken) return null;
 
-    const supabase = createSupabaseServerClient();
+    const supabase = await createSupabaseServerClient();
     const { data: route, error: routeError } = await supabase
       .from("explore_routes")
       .select(

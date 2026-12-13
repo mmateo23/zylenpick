@@ -24,6 +24,8 @@ export type PublicMapPlace = {
   amenities: string[];
   isAccessible: boolean;
   coverImageUrl: string | null;
+  markerImageUrl?: string | null;
+  markerImageEnabled?: boolean | null;
   story: string | null;
   openingHoursNote: string | null;
   accessibilityNote: string | null;

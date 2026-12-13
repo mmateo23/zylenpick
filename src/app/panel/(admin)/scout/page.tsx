@@ -11,10 +11,11 @@ export const metadata = {
 };
 
 type AdminScoutPageProps = {
-  searchParams?: { tipo?: string; venueId?: string };
+  searchParams?: Promise<{ tipo?: string; venueId?: string }>;
 };
 
-export default async function AdminScoutPage({ searchParams }: AdminScoutPageProps) {
+export default async function AdminScoutPage(props: AdminScoutPageProps) {
+  const searchParams = await props.searchParams;
   const [cities, allCategories, venues] = await Promise.all([
     getMapPlaceCities(),
     getAdminMapPlaceCategories(),

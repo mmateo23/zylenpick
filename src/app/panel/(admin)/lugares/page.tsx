@@ -13,17 +13,18 @@ const statusLabels = { draft: "Borrador", review: "Revisión", published: "Publi
 const planRoleLabels = { discover: "Descubrir", enjoy: "Disfrutar", support: "Apoyo" };
 
 type AdminMapPlacesPageProps = {
-  searchParams?: {
+  searchParams?: Promise<{
     importados?: string;
     omitidos?: string;
     estado?: string;
     categoria?: string;
     q?: string;
     pagina?: string;
-  };
+  }>;
 };
 
-export default async function AdminMapPlacesPage({ searchParams }: AdminMapPlacesPageProps) {
+export default async function AdminMapPlacesPage(props: AdminMapPlacesPageProps) {
+  const searchParams = await props.searchParams;
   const query = searchParams?.q?.trim() ?? "";
   const status = searchParams?.estado ?? "";
   const category = searchParams?.categoria ?? "";
@@ -126,13 +127,13 @@ export default async function AdminMapPlacesPage({ searchParams }: AdminMapPlace
                     <div className="flex flex-wrap items-center gap-2">
                       <h2 className="font-semibold text-[#381932]">{place.name || "Captura sin nombre"}</h2>
                       <span className="rounded-full border border-[#741314]/14 bg-white px-2.5 py-1 text-[11px] font-bold text-[#741314]">{placeCategory?.shortLabel ?? "Sin categoría"}</span>
-                      <AdminStatusBadge tone={place.status === "published" && place.isActive ? "success" : isPendingScout ? "warning" : "neutral"}>{isPendingScout ? "Pendiente" : statusLabels[place.status]}</AdminStatusBadge>
+                      <AdminStatusBadge tone={place.status === "published" && place.isActive ? "success" : isPendingScout ? "warning" : "neutral"}>{isPendingScout ? "Pendiente" : place.status === "published" && !place.isActive ? "Oculto en el mapa" : statusLabels[place.status]}</AdminStatusBadge>
                       {place.isPlanCandidate ? <AdminStatusBadge tone="info">Plan · {planRoleLabels[place.planRole]}</AdminStatusBadge> : null}
                     </div>
                     <p className="mt-2 text-sm text-[#381932]/65">{place.city.name} · {place.latitude !== null && place.longitude !== null ? `${place.latitude.toFixed(5)}, ${place.longitude.toFixed(5)}` : "Ubicación pendiente"}</p>
                   </div>
                   <div className="grid grid-cols-2 gap-2 sm:flex">
-                    {place.status === "published" && place.isActive && place.slug ? <Link href={`/mapa?lugar=${place.slug}`} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#741314]/14 bg-white px-3 text-sm font-semibold text-[#381932]/70"><Eye aria-hidden="true" className="h-4 w-4" />Ver</Link> : null}
+                    {place.status === "published" && place.isActive && place.slug ? <Link href={`/mapa?lugar=${place.id}`} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#741314]/14 bg-white px-3 text-sm font-semibold text-[#381932]/70"><Eye aria-hidden="true" className="h-4 w-4" />Ver</Link> : null}
                     {!isPendingScout ? <Link href={`/panel/lugares/nuevo?copiar=${place.id}`} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#741314]/18 bg-white px-3 text-sm font-semibold text-[#741314]"><Copy aria-hidden="true" className="h-4 w-4" />Duplicar</Link> : null}
                     <Link href={`/panel/lugares/${place.id}`} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#741314] px-4 text-sm font-semibold text-[#FFF7E8]"><Pencil aria-hidden="true" className="h-4 w-4" />{isPendingScout ? "Completar" : "Editar"}</Link>
                   </div>

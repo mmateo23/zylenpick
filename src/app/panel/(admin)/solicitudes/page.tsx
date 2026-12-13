@@ -24,10 +24,11 @@ function statusTone(status: "pending" | "approved" | "rejected") {
 }
 
 type AdminJoinRequestsPageProps = {
-  searchParams?: { q?: string; estado?: string; pagina?: string };
+  searchParams?: Promise<{ q?: string; estado?: string; pagina?: string }>;
 };
 
-export default async function AdminJoinRequestsPage({ searchParams }: AdminJoinRequestsPageProps) {
+export default async function AdminJoinRequestsPage(props: AdminJoinRequestsPageProps) {
+  const searchParams = await props.searchParams;
   const query = searchParams?.q?.trim() ?? "";
   const status = searchParams?.estado ?? "";
   const requestedPage = Number(searchParams?.pagina ?? "1");

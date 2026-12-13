@@ -12,10 +12,11 @@ export const metadata: Metadata = getNoIndexMetadata({
 });
 
 type AdminLoginPageProps = {
-  searchParams?: Record<string, string | string[] | undefined>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
 };
 
-export default async function AdminLoginPage({ searchParams }: AdminLoginPageProps) {
+export default async function AdminLoginPage(props: AdminLoginPageProps) {
+  const searchParams = await props.searchParams;
   const sessionState = await getAdminSessionState();
   const recoveryError = searchParams?.error === "recovery";
 

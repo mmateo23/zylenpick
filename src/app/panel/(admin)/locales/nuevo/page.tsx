@@ -7,14 +7,13 @@ import {
 } from "@/features/admin/services/venues-admin-service";
 
 type NewAdminVenuePageProps = {
-  searchParams?: {
+  searchParams?: Promise<{
     requestId?: string;
-  };
+  }>;
 };
 
-export default async function NewAdminVenuePage({
-  searchParams,
-}: NewAdminVenuePageProps) {
+export default async function NewAdminVenuePage(props: NewAdminVenuePageProps) {
+  const searchParams = await props.searchParams;
   const cities = await getAdminCities();
   const requestId = searchParams?.requestId;
   const joinRequest = requestId

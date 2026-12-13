@@ -10,13 +10,14 @@ import {
 import { getAdminMapPlaceCategories } from "@/features/admin/services/map-place-categories-admin-service";
 
 type NewMapPlacePageProps = {
-  searchParams?: {
+  searchParams?: Promise<{
     copiar?: string;
     parent?: string;
-  };
+  }>;
 };
 
-export default async function NewMapPlacePage({ searchParams }: NewMapPlacePageProps) {
+export default async function NewMapPlacePage(props: NewMapPlacePageProps) {
+  const searchParams = await props.searchParams;
   const copyId = searchParams?.copiar?.trim() || null;
   const parentId = searchParams?.parent?.trim() || undefined;
   const [cities, parentPlaces, categories, copyValues] = await Promise.all([

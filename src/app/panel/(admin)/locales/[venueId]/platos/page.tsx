@@ -12,11 +12,13 @@ import {
 import { formatPrice } from "@/lib/utils/currency";
 
 type AdminVenueMenuItemsPageProps = {
-  params: { venueId: string };
-  searchParams?: { q?: string; estado?: string; pagina?: string };
+  params: Promise<{ venueId: string }>;
+  searchParams?: Promise<{ q?: string; estado?: string; pagina?: string }>;
 };
 
-export default async function AdminVenueMenuItemsPage({ params, searchParams }: AdminVenueMenuItemsPageProps) {
+export default async function AdminVenueMenuItemsPage(props: AdminVenueMenuItemsPageProps) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   const query = searchParams?.q?.trim() ?? "";
   const status = searchParams?.estado ?? "";
   const requestedPage = Number(searchParams?.pagina ?? "1");

@@ -42,7 +42,8 @@ function dedupeItems(items: HomeShowcaseItem[]) {
   return dedupedItems;
 }
 
-export default async function DishesPage({ searchParams }: { searchParams: { modo?: string | string[] } }) {
+export default async function DishesPage(props: { searchParams: Promise<{ modo?: string | string[] }> }) {
+  const searchParams = await props.searchParams;
   const [showcase, funnelSettings, chips, siteMedia, venueRows, exploreEntries, design] = await Promise.all([
     isSupabaseConfigured()
       ? getHomeShowcase().catch((error: unknown) => {

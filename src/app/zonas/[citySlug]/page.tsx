@@ -20,9 +20,9 @@ export const revalidate = 3600;
 const talaveraHeroImageSrc = "/home/zonas/badges/talavera_tile_house.png";
 
 type CityVenuesPageProps = {
-  params: {
+  params: Promise<{
     citySlug: string;
-  };
+  }>;
 };
 
 function dedupeItems(items: HomeShowcaseItem[]) {
@@ -43,9 +43,8 @@ function dedupeItems(items: HomeShowcaseItem[]) {
   return dedupedItems;
 }
 
-export async function generateMetadata({
-  params,
-}: CityVenuesPageProps): Promise<Metadata> {
+export async function generateMetadata(props: CityVenuesPageProps): Promise<Metadata> {
+  const params = await props.params;
   const city = await getCityBySlug(params.citySlug);
 
   if (!city) {
@@ -65,7 +64,8 @@ export async function generateMetadata({
   });
 }
 
-export default async function CityVenuesPage({ params }: CityVenuesPageProps) {
+export default async function CityVenuesPage(props: CityVenuesPageProps) {
+  const params = await props.params;
   const city = isSupabaseConfigured()
     ? await getCityBySlug(params.citySlug)
     : null;

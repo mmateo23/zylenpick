@@ -5,11 +5,13 @@ import { ExplorePointExperience } from "@/components/explore/explore-point-exper
 import { getPublicExploreExperience } from "@/features/explore/services/explore-service";
 
 type Props = {
-  params: { routeSlug: string; pointSlug: string };
-  searchParams: { unlock?: string };
+  params: Promise<{ routeSlug: string; pointSlug: string }>;
+  searchParams: Promise<{ unlock?: string }>;
 };
 
-export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   const experience = searchParams.unlock
     ? await getPublicExploreExperience(params.routeSlug, params.pointSlug, searchParams.unlock)
     : null;
@@ -20,7 +22,9 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   };
 }
 
-export default async function ExplorePointPage({ params, searchParams }: Props) {
+export default async function ExplorePointPage(props: Props) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   const experience = searchParams.unlock
     ? await getPublicExploreExperience(params.routeSlug, params.pointSlug, searchParams.unlock)
     : null;

@@ -10,7 +10,7 @@ import {
 } from "@/features/admin/services/explore-admin-service";
 import { processScoutImage } from "@/features/scout/process-scout-image";
 
-type ExploreMediaKind = "photo" | "map" | "audio" | "logo";
+type ExploreMediaKind = "photo" | "map" | "audio" | "logo" | "marker";
 
 type AdminExploreMediaFieldProps = {
   name: string;
@@ -22,6 +22,7 @@ type AdminExploreMediaFieldProps = {
   required?: boolean;
   onInsert?: (url: string, description: string) => void;
   onBusyChange?: (busy: boolean) => void;
+  markerEnabled?: boolean;
 };
 
 function uploadWithProgress(
@@ -55,6 +56,11 @@ async function validateSvg(file: File) {
 }
 
 async function prepareFile(file: File, kind: ExploreMediaKind) {
+  if (kind === "marker") {
+    if (file.type !== "image/png") throw new Error("Selecciona un archivo PNG.");
+    if (file.size > 4 * 1024 * 1024) throw new Error("El PNG supera 4 MB.");
+    return file;
+  }
   const maximum = kind === "audio" ? 30 * 1024 * 1024 : 12 * 1024 * 1024;
   if (file.size > maximum) {
     throw new Error(kind === "audio" ? "El audio supera 30 MB." : "El archivo supera 12 MB.");
@@ -77,6 +83,7 @@ export function AdminExploreMediaField({
   required = false,
   onInsert,
   onBusyChange,
+  markerEnabled = false,
 }: AdminExploreMediaFieldProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [url, setUrl] = useState(initialUrl);
@@ -85,9 +92,11 @@ export function AdminExploreMediaField({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [imageDescription, setImageDescription] = useState("");
+  const [useMarker, setUseMarker] = useState(markerEnabled);
 
   const accept =
-    kind === "audio"
+    kind === "marker" ? "image/png"
+    : kind === "audio"
       ? "audio/mpeg,audio/mp4,audio/ogg,audio/wav,audio/webm"
       : kind === "map"
         ? "image/png,image/jpeg,image/webp,image/svg+xml"
@@ -126,7 +135,7 @@ export function AdminExploreMediaField({
     <div className="rounded-2xl border border-[#741314]/12 bg-white/60 p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <label htmlFor={onInsert ? `${name}-file` : `${name}-url`} className="text-sm font-semibold text-[#381932]">
+          <label htmlFor={onInsert || kind === "marker" ? `${name}-file` : `${name}-url`} className="text-sm font-semibold text-[#381932]">
             {label}
           </label>
           <p className="mt-1 max-w-2xl text-xs leading-5 text-[#381932]/60">{description}</p>
@@ -144,7 +153,7 @@ export function AdminExploreMediaField({
           ) : (
             <UploadCloud aria-hidden="true" className="h-4 w-4" />
           )}
-          {busy ? `Subiendo ${progress}%` : onInsert ? "Subir imagen" : "Subir archivo"}
+          {busy ? `Subiendo ${progress}%` : kind === "marker" ? "Subir PNG" : onInsert ? "Subir imagen" : "Subir archivo"}
         </button>
       </div>
 
@@ -172,7 +181,7 @@ export function AdminExploreMediaField({
           <div className="h-20 w-20 shrink-0 overflow-hidden rounded-xl border border-[#741314]/12 bg-[#FFF7E8]">
             {/* Admin previews may use user-provided legacy URLs outside next/image patterns. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={url} alt="" className="h-full w-full object-cover" />
+            <img src={url} alt="" className={`h-full w-full ${kind === "marker" ? "object-contain p-1" : "object-cover"}`} />
           </div>
         ) : (
           <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#741314]/[0.06] text-[#741314]">
@@ -180,7 +189,14 @@ export function AdminExploreMediaField({
           </span>
         )}
         <div className="min-w-0 flex-1">
-          {onInsert ? <label className="block text-xs font-semibold text-[#381932]">
+          {kind === "marker" ? <>
+            <input type="hidden" name={name} value={url} />
+            <label className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[#381932]">
+              <input type="checkbox" name="markerImageEnabled" checked={Boolean(url) && useMarker} disabled={!url || busy}
+                onChange={(event) => setUseMarker(event.target.checked)} className="accent-[#741314]" />
+              Usar este PNG en el mapa
+            </label>
+          </> : onInsert ? <label className="block text-xs font-semibold text-[#381932]">
             Descripción de la imagen
             <input id={`${name}-description`} value={imageDescription} onChange={(event) => setImageDescription(event.target.value)} maxLength={240} placeholder="Qué aparece en la fotografía" className="mt-2 min-h-11 w-full rounded-xl border border-[#741314]/16 bg-white px-3.5 text-sm outline-none focus:border-[#741314] focus:ring-2 focus:ring-[#741314]/10" />
           </label> : <input

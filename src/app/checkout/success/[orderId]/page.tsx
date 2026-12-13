@@ -5,9 +5,9 @@ import { OrderTicketScreen } from "@/features/orders/components/order-ticket-scr
 import { getNoIndexMetadata } from "@/lib/seo";
 
 type OrderSuccessPageProps = {
-  params: {
+  params: Promise<{
     orderId: string;
-  };
+  }>;
 };
 
 export const metadata: Metadata = getNoIndexMetadata({
@@ -15,9 +15,8 @@ export const metadata: Metadata = getNoIndexMetadata({
   description: "Pantalla privada de confirmación del pedido.",
 });
 
-export default async function OrderSuccessPage({
-  params,
-}: OrderSuccessPageProps) {
+export default async function OrderSuccessPage(props: OrderSuccessPageProps) {
+  const params = await props.params;
   const design = await getSiteDesignConfig();
 
   return (

@@ -4,12 +4,12 @@ import { cookies } from "next/headers";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import type { Database } from "@/types/database";
 
-export function createSupabaseServerClient() {
+export async function createSupabaseServerClient() {
   if (!isSupabaseConfigured()) {
     throw new Error("Supabase is not configured.");
   }
 
-  const cookieStore = cookies();
+  const cookieStore = await cookies();
 
   return createServerClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,

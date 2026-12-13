@@ -50,16 +50,20 @@ function isCompletePublishedPlace<
 }
 
 export async function getPublishedMapPlaces(): Promise<PublicMapPlace[]> {
-  const supabase = createSupabaseServerClient();
-  const { data, error } = await supabase
+  const supabase = await createSupabaseServerClient();
+  const baseColumns = "id, slug, name, description, category, icon_name, geometry_type, geometry, latitude, longitude, amenities, is_accessible, cover_image_url, story, opening_hours_note, accessibility_note, source_label, source_url, plan_role, is_plan_candidate, cities!inner(slug, name)";
+  const withMarkers = await supabase
     .from("map_places")
-    .select(
-      "id, slug, name, description, category, icon_name, geometry_type, geometry, latitude, longitude, amenities, is_accessible, cover_image_url, story, opening_hours_note, accessibility_note, source_label, source_url, plan_role, is_plan_candidate, cities!inner(slug, name)",
-    )
+    .select(`${baseColumns}, marker_image_url, marker_image_enabled` as const)
     .eq("status", "published")
     .eq("is_active", true)
     .order("sort_order", { ascending: true })
     .order("name", { ascending: true });
+  const { data, error } = withMarkers.error?.message.includes("marker_image_")
+    ? await supabase.from("map_places").select(baseColumns)
+        .eq("status", "published").eq("is_active", true)
+        .order("sort_order", { ascending: true }).order("name", { ascending: true })
+    : withMarkers;
 
   if (error && isMissingPlanColumns(error.message)) {
     const prePlanResult = await supabase
@@ -170,6 +174,8 @@ export async function getPublishedMapPlaces(): Promise<PublicMapPlace[]> {
     amenities: place.amenities ?? [],
     isAccessible: place.is_accessible,
     coverImageUrl: place.cover_image_url,
+    markerImageUrl: "marker_image_url" in place && typeof place.marker_image_url === "string" ? place.marker_image_url : null,
+    markerImageEnabled: "marker_image_enabled" in place && typeof place.marker_image_enabled === "boolean" ? place.marker_image_enabled : null,
     story: place.story,
     openingHoursNote: place.opening_hours_note,
     accessibilityNote: place.accessibility_note,

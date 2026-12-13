@@ -10,13 +10,14 @@ import { ZylenPickFooter } from "@/components/layout/zylenpick-footer";
 import { formatEventDateRange, getEventBySlug, getEventTemporalState, publicEvents } from "@/features/events/events";
 import { getBaseMetadata, getSiteUrl } from "@/lib/seo";
 
-type Props = { params: { slug: string } };
+type Props = { params: Promise<{ slug: string }> };
 
 export function generateStaticParams() {
   return publicEvents.map((event) => ({ slug: event.slug }));
 }
 
-export function generateMetadata({ params }: Props): Metadata {
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const params = await props.params;
   const event = getEventBySlug(params.slug);
   if (!event) return { title: "Evento no encontrado | Pickyalo" };
   return getBaseMetadata({
@@ -27,7 +28,8 @@ export function generateMetadata({ params }: Props): Metadata {
   });
 }
 
-export default function EventDetailPage({ params }: Props) {
+export default async function EventDetailPage(props: Props) {
+  const params = await props.params;
   const event = getEventBySlug(params.slug);
   if (!event) notFound();
   const temporalState = getEventTemporalState(event);

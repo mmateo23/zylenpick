@@ -45,11 +45,11 @@ beforeEach(() => {
 });
 
 it.each(["local-a", "local-b"])("keeps all four tasks and both editors scoped to %s", async (venueId) => {
-  const params = { venueId };
+  const params = Promise.resolve({ venueId });
   const base = `/panel/locales/${venueId}`;
   const expectedLinks = [base, `${base}?vista=horarios`, `${base}/platos`, `${base}/qr`];
   const details = elements(await Page({ params }));
-  const hours = elements(await Page({ params, searchParams: { vista: "horarios", guardado: "1" } }));
+  const hours = elements(await Page({ params, searchParams: Promise.resolve({ vista: "horarios", guardado: "1" }) }));
 
   for (const [page, activeHref] of [[details, base], [hours, expectedLinks[1]]] as const) {
     const nav = page.filter((node) => node.type === "nav" && node.props["aria-label"] === "Tareas del local");

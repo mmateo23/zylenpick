@@ -13,14 +13,13 @@ import { isSupabaseConfigured } from "@/lib/supabase/config";
 export const revalidate = 3600;
 
 type CityVenuesPageProps = {
-  params: {
+  params: Promise<{
     citySlug: string;
-  };
+  }>;
 };
 
-export default async function DemoCityVenuesPage({
-  params,
-}: CityVenuesPageProps) {
+export default async function DemoCityVenuesPage(props: CityVenuesPageProps) {
+  const params = await props.params;
   if (!isSupabaseConfigured()) {
     return (
       <SiteShell>

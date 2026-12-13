@@ -10,9 +10,11 @@ import { getNoIndexMetadata } from "@/lib/seo";
 export const dynamic = "force-dynamic";
 export const metadata = getNoIndexMetadata({ title: "Pickya Card", description: "Tarjeta profesional de Pickyalo." });
 
-export default async function SharedCardPage({
-  params, searchParams,
-}: { params: { id: string }; searchParams: { wallet?: string } }) {
+export default async function SharedCardPage(
+  props: { params: Promise<{ id: string }>; searchParams: Promise<{ wallet?: string }> }
+) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   if (!CARD_ID.test(params.id)) notFound();
   const card = await readCard(params.id);
   if (!card?.active) notFound();

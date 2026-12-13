@@ -27,15 +27,14 @@ import styles from "@/components/venues/venue-profile.module.css";
 export const revalidate = 1800;
 
 type VenuePageProps = {
-  params: {
+  params: Promise<{
     citySlug: string;
     venueSlug: string;
-  };
+  }>;
 };
 
-export async function generateMetadata({
-  params,
-}: VenuePageProps): Promise<Metadata> {
+export async function generateMetadata(props: VenuePageProps): Promise<Metadata> {
+  const params = await props.params;
   const venue = await getVenueDetails(params.citySlug, params.venueSlug);
   if (!venue) {
     return getBaseMetadata({
@@ -54,7 +53,8 @@ export async function generateMetadata({
   });
 }
 
-export default async function VenuePage({ params }: VenuePageProps) {
+export default async function VenuePage(props: VenuePageProps) {
+  const params = await props.params;
   if (!isSupabaseConfigured()) {
     return (
       <div className={`public-light-theme ${styles.page}`}>

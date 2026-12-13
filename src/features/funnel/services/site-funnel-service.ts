@@ -14,7 +14,7 @@ export async function getSiteFunnelSettings(): Promise<SiteFunnelSettings> {
     return defaultSiteFunnelSettings;
   }
 
-  const supabase = createSupabaseServerClient();
+  const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("site_funnel_settings")
     .select("key, value")

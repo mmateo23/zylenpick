@@ -19,6 +19,7 @@ import { isSupabaseAdminConfigured } from "@/lib/supabase/config";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/database";
 import { removeScoutMedia } from "@/features/admin/services/scout-storage-cleanup";
+import { mapPlaceSlug, saveWithMapPlaceSlug } from "@/features/map-places/publication";
 
 export type MapPlaceCityOption = {
   id: string;
@@ -74,6 +75,8 @@ export type AdminMapPlaceFormValues = {
   name: string;
   description: string;
   coverImageUrl: string;
+  markerImageUrl?: string;
+  markerImageEnabled?: boolean;
   story: string;
   openingHoursNote: string;
   accessibilityNote: string;
@@ -121,7 +124,7 @@ async function createAdminReadClient(): Promise<SupabaseClient<Database>> {
 
 function parseNumber(value: string, label: string, min: number, max: number) {
   const parsed = Number(value.replace(",", "."));
-  if (!Number.isFinite(parsed) || parsed < min || parsed > max) {
+  if (!value || !Number.isFinite(parsed) || parsed < min || parsed > max) {
     throw new Error(`${label} debe estar entre ${min} y ${max}.`);
   }
   return parsed;
@@ -149,7 +152,8 @@ function validateOptionalUrl(value: string, label: string, allowLocalPath = fals
 function normalizeFormData(formData: FormData): AdminMapPlaceFormValues {
   const category = String(formData.get("category") ?? "park") as MapPlaceCategory;
   const source = String(formData.get("source") ?? "field") as MapPlaceSource;
-  const status = String(formData.get("status") ?? "draft") as MapPlaceStatus;
+  const intent = formData.get("intent");
+  const status = (intent === "publish" ? "published" : intent === "hide" ? "review" : String(formData.get("status") ?? "draft")) as MapPlaceStatus;
   const planRole = String(formData.get("planRole") ?? "support") as MapPlacePlanRole;
 
   return {
@@ -160,6 +164,8 @@ function normalizeFormData(formData: FormData): AdminMapPlaceFormValues {
     name: String(formData.get("name") ?? "").trim(),
     description: String(formData.get("description") ?? "").trim(),
     coverImageUrl: String(formData.get("coverImageUrl") ?? "").trim(),
+    markerImageUrl: String(formData.get("markerImageUrl") ?? "").trim(),
+    markerImageEnabled: formData.get("markerImageEnabled") === "on",
     story: String(formData.get("story") ?? "").trim(),
     openingHoursNote: String(formData.get("openingHoursNote") ?? "").trim(),
     accessibilityNote: String(formData.get("accessibilityNote") ?? "").trim(),
@@ -180,7 +186,7 @@ function normalizeFormData(formData: FormData): AdminMapPlaceFormValues {
     source,
     sourceNote: String(formData.get("sourceNote") ?? "").trim(),
     status,
-    isActive: formData.get("isActive") === "on",
+    isActive: intent === "publish",
     sortOrder: String(formData.get("sortOrder") ?? "").trim(),
     accessType: String(formData.get("accessType") ?? "") as
       | "free"
@@ -195,7 +201,6 @@ function validateValues(
   options?: { allowPublishedWithoutCover?: boolean },
 ) {
   if (!values.name) throw new Error("El nombre del lugar es obligatorio.");
-  if (!values.slug) throw new Error("El slug del lugar es obligatorio.");
   if (!values.cityId) throw new Error("Selecciona una ciudad.");
   if (!values.category) throw new Error("Selecciona una categoría.");
   if (!validSources.has(values.source)) throw new Error("Fuente no válida.");
@@ -210,6 +215,17 @@ function validateValues(
 
   validateOptionalUrl(values.coverImageUrl, "La imagen principal", true);
   validateOptionalUrl(values.sourceUrl, "El enlace oficial");
+  if (values.markerImageEnabled && !values.markerImageUrl) {
+    throw new Error("Sube un PNG antes de activar el marcador personalizado.");
+  }
+  if (values.markerImageUrl) {
+    const supabase = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const prefix = supabase && `${supabase.replace(/\/$/, "")}/storage/v1/object/public/pickyalo-media/explora/`;
+    if (!prefix || !values.markerImageUrl.startsWith(prefix) ||
+      !/^[\w-]+\/marker\/[\da-f-]{36}\.png$/.test(values.markerImageUrl.slice(prefix.length))) {
+      throw new Error("Sube el PNG desde el campo Marcador personalizado.");
+    }
+  }
 
   parseNumber(values.latitude, "La latitud", -90, 90);
   parseNumber(values.longitude, "La longitud", -180, 180);
@@ -262,6 +278,8 @@ function toPayload(values: AdminMapPlaceFormValues, iconName: string) {
     name: values.name,
     description: values.description || null,
     cover_image_url: values.coverImageUrl || null,
+    marker_image_url: values.markerImageUrl || null,
+    marker_image_enabled: values.markerImageEnabled ?? false,
     story: values.story || null,
     opening_hours_note: values.openingHoursNote || null,
     accessibility_note: values.accessibilityNote || null,
@@ -302,21 +320,11 @@ async function getCategoryIcon(
   return data.icon_name;
 }
 
-async function ensureUniqueSlug(
-  supabase: SupabaseClient<Database>,
-  cityId: string,
-  slug: string,
-  currentId?: string,
-) {
-  let query = supabase
-    .from("map_places")
-    .select("id")
-    .eq("city_id", cityId)
-    .eq("slug", slug);
-  if (currentId) query = query.neq("id", currentId);
-  const { data, error } = await query.limit(1);
-  if (error) throw new Error(`No se pudo comprobar el slug: ${error.message}`);
-  if (data.length > 0) throw new Error("Ya existe un lugar con ese slug en la ciudad.");
+async function checkPublicationCity(supabase: SupabaseClient<Database>, values: AdminMapPlaceFormValues) {
+  if (!values.isActive) return;
+  const { data, error } = await supabase.from("cities").select("id")
+    .eq("id", values.cityId).eq("is_active", true).maybeSingle();
+  if (error || !data) throw new Error("Selecciona una ciudad activa antes de publicar.");
 }
 
 export async function getMapPlaceCities(): Promise<MapPlaceCityOption[]> {
@@ -490,7 +498,7 @@ export async function getAdminMapPlaceById(id: string): Promise<(AdminMapPlaceFo
   const { data, error } = await supabase
     .from("map_places")
     .select(
-      "id, city_id, parent_place_id, slug, name, description, category, geometry_type, geometry, latitude, longitude, location_accuracy_m, amenities, is_accessible, cover_image_url, story, opening_hours_note, accessibility_note, source_label, source_url, plan_role, is_plan_candidate, source, source_note, status, is_active, sort_order, access_type, capture_method",
+      "id, city_id, parent_place_id, slug, name, description, category, geometry_type, geometry, latitude, longitude, location_accuracy_m, amenities, is_accessible, cover_image_url, marker_image_url, marker_image_enabled, story, opening_hours_note, accessibility_note, source_label, source_url, plan_role, is_plan_candidate, source, source_note, status, is_active, sort_order, access_type, capture_method",
     )
     .eq("id", id)
     .maybeSingle();
@@ -509,6 +517,8 @@ export async function getAdminMapPlaceById(id: string): Promise<(AdminMapPlaceFo
     name: data.name ?? "",
     description: data.description ?? "",
     coverImageUrl: data.cover_image_url ?? "",
+    markerImageUrl: data.marker_image_url ?? "",
+    markerImageEnabled: data.marker_image_enabled ?? undefined,
     story: data.story ?? "",
     openingHoursNote: data.opening_hours_note ?? "",
     accessibilityNote: data.accessibility_note ?? "",
@@ -572,6 +582,7 @@ export async function getAdminMapPlaceCopyValues(
     status: "draft",
     isActive: false,
     isPlanCandidate: false,
+    markerImageEnabled: false,
   };
 }
 
@@ -580,12 +591,15 @@ export async function createMapPlaceAction(formData: FormData) {
   const values = normalizeFormData(formData);
   validateValues(values);
   const supabase = await createAdminReadClient();
+  await checkPublicationCity(supabase, values);
   const iconName = await getCategoryIcon(supabase, values.category);
   await validateParentPlace(supabase, values);
-  await ensureUniqueSlug(supabase, values.cityId, values.slug);
   const payload: Database["public"]["Tables"]["map_places"]["Insert"] = toPayload(values, iconName);
-  const { error } = await supabase.from("map_places").insert(payload);
-  if (error) throw new Error(`No se pudo crear el lugar: ${error.message}`);
+  const requestedSlug = mapPlaceSlug(values.slug);
+  const slug = requestedSlug || mapPlaceSlug(values.name) || "lugar";
+  await saveWithMapPlaceSlug(slug, !requestedSlug, (candidate) =>
+    supabase.from("map_places").insert({ ...payload, slug: candidate }),
+  );
   revalidatePath("/mapa");
   redirect("/panel/lugares");
 }
@@ -596,22 +610,36 @@ export async function updateMapPlaceAction(id: string, formData: FormData) {
   const supabase = await createAdminReadClient();
   const { data: currentPlace, error: currentPlaceError } = await supabase
     .from("map_places")
-    .select("status, cover_image_url")
+    .select("status, is_active, slug, updated_at, cover_image_url, marker_image_enabled")
     .eq("id", id)
     .maybeSingle();
   if (currentPlaceError || !currentPlace) {
     throw new Error("No se pudo comprobar el estado actual del lugar.");
   }
+  const publishing = formData.get("intent") === "publish";
+  values.isActive = values.status === "published" && (publishing || currentPlace.is_active);
   validateValues(values, {
     allowPublishedWithoutCover:
       currentPlace.status === "published" && !currentPlace.cover_image_url,
   });
+  await checkPublicationCity(supabase, values);
   const iconName = await getCategoryIcon(supabase, values.category);
   await validateParentPlace(supabase, values, id);
-  await ensureUniqueSlug(supabase, values.cityId, values.slug, id);
   const payload: Database["public"]["Tables"]["map_places"]["Update"] = toPayload(values, iconName);
-  const { error } = await supabase.from("map_places").update(payload).eq("id", id);
-  if (error) throw new Error(`No se pudo actualizar el lugar: ${error.message}`);
+  if (!values.markerImageUrl && currentPlace.marker_image_enabled === null) {
+    payload.marker_image_enabled = null;
+  }
+  const existingSlug = currentPlace.status === "published" ? currentPlace.slug : null;
+  const requestedSlug = values.slug === currentPlace.slug ? currentPlace.slug : mapPlaceSlug(values.slug);
+  const slug = requestedSlug || existingSlug || mapPlaceSlug(values.name) || "lugar";
+  await saveWithMapPlaceSlug(slug, !requestedSlug && !existingSlug, async (candidate) => {
+    const result = await supabase.from("map_places").update({ ...payload, slug: candidate })
+      .eq("id", id).eq("updated_at", currentPlace.updated_at).select("id").maybeSingle();
+    if (!result.error && !result.data) {
+      throw new Error("El lugar cambió mientras lo editabas. Recarga la ficha y vuelve a intentarlo.");
+    }
+    return result;
+  });
   revalidatePath("/mapa");
   redirect("/panel/lugares");
 }

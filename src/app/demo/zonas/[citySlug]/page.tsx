@@ -14,9 +14,9 @@ const talaveraHeroImageSrc =
   "/zones/talavera/talavera_de_la_reina_emerald.svg";
 
 type DemoZonePageProps = {
-  params: {
+  params: Promise<{
     citySlug: string;
-  };
+  }>;
 };
 
 function dedupeItems(items: HomeShowcaseItem[]) {
@@ -32,9 +32,8 @@ function dedupeItems(items: HomeShowcaseItem[]) {
   });
 }
 
-export async function generateMetadata({
-  params,
-}: DemoZonePageProps): Promise<Metadata> {
+export async function generateMetadata(props: DemoZonePageProps): Promise<Metadata> {
+  const params = await props.params;
   const fallbackTitle = "Demo Zonas | Pickyalo";
 
   if (!isSupabaseConfigured()) {
@@ -57,7 +56,8 @@ export async function generateMetadata({
   };
 }
 
-export default async function DemoZonePage({ params }: DemoZonePageProps) {
+export default async function DemoZonePage(props: DemoZonePageProps) {
+  const params = await props.params;
   const city = isSupabaseConfigured()
     ? await getCityBySlug(params.citySlug)
     : null;

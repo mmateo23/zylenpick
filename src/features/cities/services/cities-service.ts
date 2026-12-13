@@ -26,7 +26,7 @@ export async function getCities(): Promise<City[]> {
     return [];
   }
 
-  const supabase = createSupabaseServerClient();
+  const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("cities")
     .select("id, slug, name, region, hero_image_url, hero_video_url")

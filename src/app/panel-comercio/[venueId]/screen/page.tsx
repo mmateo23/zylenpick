@@ -14,7 +14,8 @@ export const metadata = getNoIndexMetadata({
   description: "Tu pantalla y su programación.",
 });
 
-export default async function MerchantScreenPage({ params }: { params: { venueId: string } }) {
+export default async function MerchantScreenPage(props: { params: Promise<{ venueId: string }> }) {
+  const params = await props.params;
   const merchant = await requireMerchant();
   if (!screenVenueId.test(params.venueId)) notFound();
 

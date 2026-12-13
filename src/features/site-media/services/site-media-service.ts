@@ -15,7 +15,7 @@ export async function getSiteMediaAssetMap(): Promise<SiteMediaAssetMap> {
     return fallbackMap;
   }
 
-  const supabase = createSupabaseServerClient();
+  const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("site_media_assets")
     .select("key, image_url");

@@ -32,7 +32,7 @@ export async function getAdminSessionState() {
     };
   }
 
-  const supabase = createSupabaseServerClient();
+  const supabase = await createSupabaseServerClient();
   const {
     data: { user }, error,
   } = await supabase.auth.getUser();

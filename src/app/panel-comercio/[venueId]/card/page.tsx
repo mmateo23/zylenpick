@@ -14,7 +14,8 @@ export const metadata = getNoIndexMetadata({
   description: "Personaliza y comparte tu tarjeta profesional.",
 });
 
-export default async function MerchantCardPage({ params }: { params: { venueId: string } }) {
+export default async function MerchantCardPage(props: { params: Promise<{ venueId: string }> }) {
+  const params = await props.params;
   if (!CARD_ID.test(params.venueId)) notFound();
   const merchant = await requireMerchant();
   const venues = await getOwnedVenuesForCurrentUser();

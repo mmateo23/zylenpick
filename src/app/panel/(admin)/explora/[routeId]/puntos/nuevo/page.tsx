@@ -10,7 +10,8 @@ import {
   saveExplorePointAction,
 } from "@/features/admin/services/explore-admin-service";
 
-export default async function NewExplorePointPage({ params }: { params: { routeId: string } }) {
+export default async function NewExplorePointPage(props: { params: Promise<{ routeId: string }> }) {
+  const params = await props.params;
   const [route, points, places, sponsors] = await Promise.all([getAdminExploreRouteById(params.routeId), getAdminExplorePoints(params.routeId), getAdminExplorePlaceOptions(), getAdminExploreSponsors()]);
   if (!route) notFound();
   const nextPosition = Math.max(0, ...points.map((point) => Number(point.position))) + 1;

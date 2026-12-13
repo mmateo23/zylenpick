@@ -37,7 +37,7 @@ vi.mock("@/templates/service-showcase/service-showcase-dishes-template", () => (
 import Page from "@/app/platos/page";
 
 const transport = { status: 0, error: { code: "", message: "TypeError: fetch failed" } };
-const render = async (modo = "locales") => renderToStaticMarkup(await Page({ searchParams: { modo } }));
+const render = async (modo = "locales") => renderToStaticMarkup(await Page({ searchParams: Promise.resolve({ modo }) }));
 
 beforeEach(() => {
   fixtures.showcase.mockResolvedValue({ data: [], error: null, status: 200 });

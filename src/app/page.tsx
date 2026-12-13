@@ -30,10 +30,13 @@ function resolved<T>(result: PromiseSettledResult<T>, fallback: T): T {
   return result.status === "fulfilled" ? result.value : fallback;
 }
 
-export default async function HomePage({ searchParams = {} }: { searchParams?: Record<string, string | string[] | undefined> }) {
+export default async function HomePage(
+  props: { searchParams?: Promise<Record<string, string | string[] | undefined>> }
+) {
+  const searchParams = await props.searchParams;
   const configured = isSupabaseConfigured();
   const params = new URLSearchParams();
-  Object.entries(searchParams).forEach(([key, value]) => { if (typeof value === "string") params.set(key, value); });
+  Object.entries(searchParams ?? {}).forEach(([key, value]) => { if (typeof value === "string") params.set(key, value); });
   // Independent public reads: one failed source must not take down the other paths.
   const [cityRead, foodRead, placeRead, exploreRead, categoryRead, designRead, siteMediaRead] = await Promise.allSettled([
     configured ? getCities() : Promise.resolve([]),

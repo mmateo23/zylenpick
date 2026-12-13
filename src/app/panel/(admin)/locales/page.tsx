@@ -7,10 +7,11 @@ import { AdminStatusBadge } from "@/components/admin/admin-status-badge";
 import { getAdminVenues } from "@/features/admin/services/venues-admin-service";
 
 type AdminVenuesPageProps = {
-  searchParams?: { q?: string; estado?: string; pagina?: string; vista?: string };
+  searchParams?: Promise<{ q?: string; estado?: string; pagina?: string; vista?: string }>;
 };
 
-export default async function AdminVenuesPage({ searchParams }: AdminVenuesPageProps) {
+export default async function AdminVenuesPage(props: AdminVenuesPageProps) {
+  const searchParams = await props.searchParams;
   const hoursView = searchParams?.vista === "horarios";
   const query = searchParams?.q?.trim() ?? "";
   const status = searchParams?.estado ?? "";

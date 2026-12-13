@@ -1,5 +1,6 @@
 import type { Map as MapboxMap, Marker, GeoJSONSource, MapMouseEvent } from "mapbox-gl";
 import type { PublicMapPlace } from "@/features/map-places/types";
+import { hideLandmark, refreshLandmarkMarkers } from "./landmark-marker";
 
 export function frameUrbanPlace(map: MapboxMap, place: PublicMapPlace, perspective: boolean) {
   const mobile = map.getContainer().clientWidth < 720;
@@ -83,6 +84,15 @@ export function mountUrbanPlaces(map: MapboxMap, createMarker: (place: PublicMap
   map.addLayer({id:counts,source:sourceId,type:"symbol",filter:["has","point_count"],layout:{
     "text-field":["get","point_count_abbreviated"],"text-size":13,"text-allow-overlap":true,
   },paint:{"text-color":"#fff4d9"}});
+  function updateLandmarks() {
+    refreshLandmarkMarkers(map, Array.from(markers).flatMap(([id, marker]) => {
+      const place = byId.get(id);
+      return place ? [{ marker, place }] : [];
+    }), selected);
+  }
+  function hideLandmarks() {
+    for (const marker of Array.from(markers.values())) hideLandmark(marker);
+  }
   function refresh() {
     if (!map.getSource(sourceId) || !map.isSourceLoaded(sourceId)) return;
     const seen = new Set<string>();
@@ -104,6 +114,7 @@ export function mountUrbanPlaces(map: MapboxMap, createMarker: (place: PublicMap
       }
     }
     for (const [id,marker] of Array.from(markers)) if (!seen.has(id)) { dispose(marker); markers.delete(id); }
+    updateLandmarks();
   }
   function expand(event: MapMouseEvent) {
     const hit = map.queryRenderedFeatures(event.point,{layers:[circles]})[0];
@@ -115,15 +126,15 @@ export function mountUrbanPlaces(map: MapboxMap, createMarker: (place: PublicMap
   }
   const pointer = () => {map.getCanvas().style.cursor="pointer";};
   const reset = () => {map.getCanvas().style.cursor="";};
-  map.on("click",circles,expand).on("mouseenter",circles,pointer).on("mouseleave",circles,reset).on("idle",refresh).on("moveend",refresh);
+  map.on("click",circles,expand).on("mouseenter",circles,pointer).on("mouseleave",circles,reset).on("idle",refresh).on("moveend",refresh).on("movestart",hideLandmarks);
   return {
     update(places:PublicMapPlace[]) {
       byId = new Map(places.map(p=>[p.id,p]));
       map.getSource<GeoJSONSource>(sourceId)?.setData(data(places));
     },
-    select(id?: string) { selected=id; for(const [key,marker] of Array.from(markers)) marker.getElement().classList.toggle("is-active",key===id); },
+    select(id?: string) { selected=id; for(const [key,marker] of Array.from(markers)) marker.getElement().classList.toggle("is-active",key===id); updateLandmarks(); },
     destroy() {
-      map.off("click",circles,expand).off("mouseenter",circles,pointer).off("mouseleave",circles,reset).off("idle",refresh).off("moveend",refresh);
+      map.off("click",circles,expand).off("mouseenter",circles,pointer).off("mouseleave",circles,reset).off("idle",refresh).off("moveend",refresh).off("movestart",hideLandmarks);
       for(const marker of Array.from(markers.values())) dispose(marker);
       if(map.getLayer(counts)) map.removeLayer(counts);
       if(map.getLayer(circles)) map.removeLayer(circles);

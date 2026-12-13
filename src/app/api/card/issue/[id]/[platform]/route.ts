@@ -8,7 +8,11 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
 
-export async function GET(request: Request, { params }: { params: { id: string; platform: string } }) {
+export async function GET(
+  request: Request,
+  props: { params: Promise<{ id: string; platform: string }> }
+) {
+  const params = await props.params;
   const { id, platform } = params;
   const availability = cardAvailability();
   if (!CARD_ID.test(id) || !(platform === "apple" ? availability.apple : platform === "google" && availability.google)) {
@@ -23,7 +27,7 @@ export async function GET(request: Request, { params }: { params: { id: string; 
     }
     if (platform === "google") {
       const config = googleCardConfig();
-      if (config && await syncGoogleCard(card.id, config) && (await readCard(card.id))?.active) {
+      if (config && (await syncGoogleCard(card.id, config)) && (await readCard(card.id))?.active) {
         return new Response(null, { status: 303, headers: { ...headers, Location: googleSaveUrl(card.id, config) } });
       }
     }

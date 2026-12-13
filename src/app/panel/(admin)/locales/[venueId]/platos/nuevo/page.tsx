@@ -5,14 +5,13 @@ import {
 } from "@/features/admin/services/menu-items-admin-service";
 
 type NewAdminMenuItemPageProps = {
-  params: {
+  params: Promise<{
     venueId: string;
-  };
+  }>;
 };
 
-export default async function NewAdminMenuItemPage({
-  params,
-}: NewAdminMenuItemPageProps) {
+export default async function NewAdminMenuItemPage(props: NewAdminMenuItemPageProps) {
+  const params = await props.params;
   const venue = await requireAdminVenueContext(params.venueId);
   const createAction = createMenuItemAction.bind(null, params.venueId);
 

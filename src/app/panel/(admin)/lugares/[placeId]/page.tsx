@@ -12,9 +12,10 @@ import {
 } from "@/features/admin/services/map-places-admin-service";
 import { getAdminMapPlaceCategories } from "@/features/admin/services/map-place-categories-admin-service";
 
-type EditMapPlacePageProps = { params: { placeId: string } };
+type EditMapPlacePageProps = { params: Promise<{ placeId: string }> };
 
-export default async function EditMapPlacePage({ params }: EditMapPlacePageProps) {
+export default async function EditMapPlacePage(props: EditMapPlacePageProps) {
+  const params = await props.params;
   const [cities, parentPlaces, categories, place] = await Promise.all([
     getMapPlaceCities(),
     getMapPlaceParentOptions(),

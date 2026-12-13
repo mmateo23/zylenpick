@@ -1,11 +1,12 @@
 import { redirect } from "next/navigation";
 
 type CityRedirectPageProps = {
-  params: {
+  params: Promise<{
     citySlug: string;
-  };
+  }>;
 };
 
-export default function CityRedirectPage({ params }: CityRedirectPageProps) {
+export default async function CityRedirectPage(props: CityRedirectPageProps) {
+  const params = await props.params;
   redirect(`/zonas/${params.citySlug}`);
 }

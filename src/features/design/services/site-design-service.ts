@@ -14,7 +14,7 @@ export async function getSiteDesignConfig(): Promise<SiteDesignConfig> {
     return defaultSiteDesignConfig;
   }
 
-  const supabase = createSupabaseServerClient();
+  const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("site_design_settings")
     .select("key, value")

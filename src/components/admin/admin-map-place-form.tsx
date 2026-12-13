@@ -16,6 +16,7 @@ import {
 
 import { AdminFormDisclosure } from "@/components/admin/admin-form-disclosure";
 import { AdminExploreMediaField } from "@/components/admin/admin-explore-media-field";
+import { mapPlaceSlug } from "@/features/map-places/publication";
 import { AdminPreviewLink } from "@/components/admin/admin-preview-link";
 import type { MapPlaceCategoryDefinition } from "@/features/map-places/categories";
 import { MapPlaceIcon } from "@/features/map-places/icons";
@@ -51,15 +52,6 @@ const defaultCenter: [number, number] = [-4.8308, 39.9579];
 const areaSourceId = "admin-place-area";
 const fieldClassName =
   "mt-2 w-full rounded-xl border border-[#741314]/16 bg-white px-3.5 py-3 text-sm text-[#381932] outline-none transition placeholder:text-[#381932]/38 focus:border-[#741314] focus:ring-2 focus:ring-[#741314]/10";
-
-function toSlug(value: string) {
-  return value
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-}
 
 function ensureMapboxStylesheet() {
   if (document.getElementById("mapbox-gl-admin-place-stylesheet")) return;
@@ -145,7 +137,6 @@ export function AdminMapPlaceForm({
   const [cityId, setCityId] = useState(initialValues?.cityId ?? initialParent?.cityId ?? "");
   const [parentPlaceId, setParentPlaceId] = useState(selectedInitialParentId);
   const [slug, setSlug] = useState(initialValues?.slug ?? "");
-  const [slugEdited, setSlugEdited] = useState(Boolean(initialValues?.slug));
   const [latitude, setLatitude] = useState(initialValues?.latitude ?? "");
   const [longitude, setLongitude] = useState(initialValues?.longitude ?? "");
   const [accuracy, setAccuracy] = useState(initialValues?.locationAccuracyM ?? "");
@@ -159,6 +150,9 @@ export function AdminMapPlaceForm({
   const [locating, setLocating] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [uploadingMarker, setUploadingMarker] = useState(false);
+  const isUploading = uploadingImage || uploadingMarker;
+  const isPublished = initialValues?.status === "published" && initialValues.isActive;
   const [selectedCategory, setSelectedCategory] = useState<string>(
     initialValues ? initialValues.category : categories[0]?.value ?? "",
   );
@@ -378,7 +372,7 @@ export function AdminMapPlaceForm({
   }
 
   return (
-    <form action={action} onSubmit={(event) => { if (uploadingImage) event.preventDefault(); }} className="space-y-6">
+    <form action={action} onSubmit={(event) => { if (isUploading) event.preventDefault(); }} className="space-y-6">
       <section className="rounded-2xl border border-[#741314]/12 bg-[#FFF7E8] p-5 shadow-[0_16px_45px_rgba(116,19,20,0.07)] sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
@@ -470,9 +464,7 @@ export function AdminMapPlaceForm({
               name="name"
               value={name}
               onChange={(event) => {
-                const nextName = event.target.value;
-                setName(nextName);
-                if (!slugEdited) setSlug(toSlug(nextName));
+                setName(event.target.value);
               }}
               className={fieldClassName}
               placeholder="Mesas de la Alameda"
@@ -480,17 +472,13 @@ export function AdminMapPlaceForm({
             />
           </label>
           <label className={showAdvanced ? "block" : "hidden"}>
-            <span className="text-sm font-semibold text-[#381932]">Identificador URL</span>
+            <span className="text-sm font-semibold text-[#381932]">Identificador URL (opcional)</span>
             <input
               name="slug"
               value={slug}
-              onChange={(event) => {
-                setSlug(toSlug(event.target.value));
-                setSlugEdited(true);
-              }}
+              onChange={(event) => setSlug(event.target.value)}
               className={fieldClassName}
-              placeholder="mesas-alameda"
-              required
+              placeholder={mapPlaceSlug(name) || "Se genera al guardar"}
             />
           </label>
           <label className="block">
@@ -529,14 +517,7 @@ export function AdminMapPlaceForm({
               Úsalo para mesas, bancos, juegos o zonas deportivas situadas dentro de un parque.
             </span>
           </label>
-          <label className={showAdvanced ? "block" : "hidden"}>
-            <span className="text-sm font-semibold text-[#381932]">Estado</span>
-            <select name="status" defaultValue={initialValues?.status ?? "draft"} className={fieldClassName}>
-              <option value="draft">Borrador</option>
-              <option value="review">Pendiente de revisión</option>
-              <option value="published">Publicado</option>
-            </select>
-          </label>
+          <input type="hidden" name="status" value={initialValues?.status ?? "draft"} />
           <label className="block md:col-span-2">
             <span className="text-sm font-semibold text-[#381932]">Descripción útil</span>
             <textarea
@@ -558,6 +539,19 @@ export function AdminMapPlaceForm({
         initialUrl={initialValues?.coverImageUrl ?? ""}
         onBusyChange={setUploadingImage}
       />
+
+      <AdminFormDisclosure title="Marcador personalizado" description="Aumenta el zoom en el mapa para ver la imagen." defaultOpen={Boolean(initialValues?.markerImageUrl)}>
+        <AdminExploreMediaField
+          name="markerImageUrl"
+          label="Imagen del marcador"
+          description="Sube un PNG con fondo transparente de hasta 4 MB y 1024 px por lado."
+          kind="marker"
+          scopeId={initialValues?.id || "map-place-draft"}
+          initialUrl={initialValues?.markerImageUrl ?? ""}
+          onBusyChange={setUploadingMarker}
+          markerEnabled={initialValues?.markerImageEnabled ?? false}
+        />
+      </AdminFormDisclosure>
 
       <div className={showAdvanced ? "block" : "hidden"}>
         <AdminFormDisclosure
@@ -873,22 +867,20 @@ export function AdminMapPlaceForm({
             <input name="isAccessible" type="checkbox" defaultChecked={initialValues?.isAccessible ?? false} className="accent-[#741314]" />
             Acceso adaptado
           </label>
-          <label className="inline-flex items-center gap-2 rounded-full border border-[#741314]/16 bg-white px-4 py-2.5 text-sm font-semibold text-[#381932]">
-            <input name="isActive" type="checkbox" defaultChecked={initialValues?.isActive ?? true} className="accent-[#741314]" />
-            Punto activo
-          </label>
           </div>
         </AdminFormDisclosure>
       </div>
 
-      <div className="sticky bottom-3 z-30 flex justify-end rounded-2xl border border-[#741314]/12 bg-[#FFF7E8]/95 p-2 shadow-[0_16px_40px_rgba(56,25,50,0.12)] backdrop-blur-md">
-        <button type="submit" disabled={uploadingImage} className="min-h-11 w-full rounded-full bg-[#741314] px-6 py-3 text-sm font-bold text-[#FFF7E8] disabled:opacity-50 sm:w-auto">
-          {formMode === "edit"
-            ? "Guardar cambios"
-            : formMode === "duplicate"
-              ? "Crear copia"
-              : "Crear lugar"}
-        </button>
+      <div className="sticky bottom-3 z-30 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#741314]/12 bg-[#FFF7E8]/95 p-2 shadow-[0_16px_40px_rgba(56,25,50,0.12)] backdrop-blur-md">
+        <span className="px-2 text-sm text-[#381932]">{isPublished ? "Visible en el mapa" : "Visible solo en el panel"}</span>
+        <div className="flex flex-wrap gap-2">
+          <button type="submit" name="intent" value={isPublished ? "hide" : "save"} disabled={isUploading} className="min-h-11 rounded-full border border-[#741314]/20 px-4 text-sm font-bold text-[#741314] disabled:opacity-50">
+            {isPublished ? "Ocultar del mapa" : formMode === "edit" ? "Guardar cambios" : "Guardar borrador"}
+          </button>
+          <button type="submit" name="intent" value={isPublished ? "save" : "publish"} disabled={isUploading} className="min-h-11 rounded-full bg-[#741314] px-4 text-sm font-bold text-[#FFF7E8] disabled:opacity-50">
+            {isPublished ? "Guardar cambios" : "Publicar en el mapa"}
+          </button>
+        </div>
       </div>
     </form>
   );

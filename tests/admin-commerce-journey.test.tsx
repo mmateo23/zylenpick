@@ -127,7 +127,7 @@ it("follows the commerce panel into the QR and keeps writes scoped to the select
     return row && { ...row, city, qrEnabled: true, menuItems: [] };
   });
 
-  const params = { venueId: other.id };
+  const params = Promise.resolve({ venueId: other.id });
   const base = `/panel/locales/${other.id}`;
   const details = elements(await Details({ params }));
   const href = (path: string) => details.find((node) => node.props.href === path)?.props.href;
@@ -137,14 +137,14 @@ it("follows the commerce panel into the QR and keeps writes scoped to the select
   }
   staleDetails.set("openingHours.mon.firstOpen", "08:00");
   const hoursUrl = new URL(href(`${base}?vista=horarios`)!, "https://site.test");
-  const hours = elements(await Details({ params, searchParams: { vista: hoursUrl.searchParams.get("vista")! } }));
+  const hours = elements(await Details({ params, searchParams: Promise.resolve({ vista: hoursUrl.searchParams.get("vista")! }) }));
   const schedule = new FormData();
   schedule.set("openingHours.mon.isOpen", "on");
   schedule.set("openingHours.mon.firstOpen", "16:00");
   schedule.set("openingHours.mon.firstClose", "20:00");
   await expect(hours.find((node) => node.type === "form")!.props.action!(schedule)).rejects.toThrow("guardado=1");
   await expect(details.find((node) => node.type === AdminVenueForm)!.props.action!(staleDetails)).rejects.toThrow("redirect:/panel/locales");
-  const refreshedHours = elements(await Details({ params, searchParams: { vista: "horarios" } }));
+  const refreshedHours = elements(await Details({ params, searchParams: Promise.resolve({ vista: "horarios" }) }));
   expect(refreshedHours.find((node) => node.type === AdminOpeningHoursTable)?.props.initialValue?.mon.firstOpen).toBe("16:00");
   expect(other.name).toBe("Local B editado");
   expect(venue.openingHours.mon.isOpen).toBe(false);
@@ -167,7 +167,7 @@ it("follows the commerce panel into the QR and keeps writes scoped to the select
   const qr = elements(await AdminQr({ params }));
   const qrHref = qr.find((node) => node.props.href?.startsWith("/q/"))?.props.href;
   expect(qrHref).toBe("/q/slug-b");
-  const html = renderToStaticMarkup(await PublicQr({ params: { venueSlug: qrHref!.split("/").pop()! } }));
+  const html = renderToStaticMarkup(await PublicQr({ params: Promise.resolve({ venueSlug: qrHref!.split("/").pop()! }) }));
   expect(html).toContain('href="/zonas/city-test/venues/slug-b"');
   expect(html).not.toContain("/venues/slug-a");
 });

@@ -1,12 +1,13 @@
 import { redirect } from "next/navigation";
 
 type VenueRedirectPageProps = {
-  params: {
+  params: Promise<{
     citySlug: string;
     venueSlug: string;
-  };
+  }>;
 };
 
-export default function VenueRedirectPage({ params }: VenueRedirectPageProps) {
+export default async function VenueRedirectPage(props: VenueRedirectPageProps) {
+  const params = await props.params;
   redirect(`/zonas/${params.citySlug}/venues/${params.venueSlug}`);
 }

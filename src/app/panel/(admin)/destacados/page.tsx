@@ -12,15 +12,14 @@ import {
 import { formatPrice } from "@/lib/utils/currency";
 
 type AdminHighlightsPageProps = {
-  searchParams?: {
+  searchParams?: Promise<{
     city?: string;
     q?: string;
-  };
+  }>;
 };
 
-export default async function AdminHighlightsPage({
-  searchParams,
-}: AdminHighlightsPageProps) {
+export default async function AdminHighlightsPage(props: AdminHighlightsPageProps) {
+  const searchParams = await props.searchParams;
   const cities = await getCities();
   const selectedCityId =
     searchParams?.city && cities.some((city) => city.id === searchParams.city)

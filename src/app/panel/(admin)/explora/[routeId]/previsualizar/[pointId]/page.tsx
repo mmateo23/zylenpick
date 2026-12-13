@@ -4,11 +4,12 @@ import Link from "next/link";
 import { ExplorePointExperience } from "@/components/explore/explore-point-experience";
 import { getAdminExplorePreviewExperience } from "@/features/admin/services/explore-admin-service";
 
-export default async function ExplorePointPreviewPage({
-  params,
-}: {
-  params: { routeId: string; pointId: string };
-}) {
+export default async function ExplorePointPreviewPage(
+  props: {
+    params: Promise<{ routeId: string; pointId: string }>;
+  }
+) {
+  const params = await props.params;
   const result = await getAdminExplorePreviewExperience(params.routeId, params.pointId);
 
   if (!result.experience) {

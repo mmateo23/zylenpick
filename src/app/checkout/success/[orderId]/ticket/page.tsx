@@ -3,9 +3,9 @@ import { PrintableOrderTicket } from "@/features/orders/components/printable-ord
 import { getNoIndexMetadata } from "@/lib/seo";
 
 type PrintableTicketPageProps = {
-  params: {
+  params: Promise<{
     orderId: string;
-  };
+  }>;
 };
 
 export const metadata: Metadata = getNoIndexMetadata({
@@ -13,8 +13,7 @@ export const metadata: Metadata = getNoIndexMetadata({
   description: "Vista privada e imprimible del ticket del pedido.",
 });
 
-export default function PrintableTicketPage({
-  params,
-}: PrintableTicketPageProps) {
+export default async function PrintableTicketPage(props: PrintableTicketPageProps) {
+  const params = await props.params;
   return <PrintableOrderTicket orderId={params.orderId} />;
 }

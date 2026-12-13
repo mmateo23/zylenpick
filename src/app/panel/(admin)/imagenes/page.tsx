@@ -15,10 +15,10 @@ import {
 } from "@/features/site-media/site-media";
 
 type AdminImagesPageProps = {
-  searchParams?: {
+  searchParams?: Promise<{
     city?: string;
     page?: string;
-  };
+  }>;
 };
 
 type AdminMediaPageKey = SiteMediaPageKey | "zones";
@@ -28,9 +28,8 @@ const mediaPageOptions = [
   { key: "zones", label: "Zonas y locales", route: "/zonas" },
 ] as const;
 
-export default async function AdminImagesPage({
-  searchParams,
-}: AdminImagesPageProps) {
+export default async function AdminImagesPage(props: AdminImagesPageProps) {
+  const searchParams = await props.searchParams;
   const [cities, siteAssets] = await Promise.all([
     getAdminMediaCities(),
     getAdminSiteMediaAssets(),
