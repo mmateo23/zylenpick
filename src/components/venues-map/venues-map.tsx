@@ -2135,7 +2135,7 @@ export function VenuesMap({
                 city={places[0]?.city.name ?? "Talavera de la Reina"} places={visiblePlaces} categories={availableCategories}
                 routes={exploreRoutes}
                 hasStories={hasExplorePoints} filter={filter} onFilter={selectMapFilter}
-                selected={selection?.type === "place" ? selection.item : null} detailOpen={Boolean(openPlace)} detailOpen={Boolean(openPlace)}
+                selected={selection?.type === "place" ? selection.item : null} detailOpen={Boolean(openPlace)}
                 onPick={pickUrbanPlace}
                 onWalk={mapReady ? startWalking : undefined}
                 walkingPanel={walking.state && !openPlace && <WalkingRoutePanel state={walking.state}
