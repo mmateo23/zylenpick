@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowDownRight, ArrowUpRight, Check, ChevronDown, Compass, Headphones, Layers, LocateFixed, Maximize2, Minimize2, Moon, Navigation, Route, Search, SlidersHorizontal, Sun, X } from "lucide-react";
 import { Popover } from "radix-ui";
-
 import { getPlacePresentation } from "@/features/map-places/presentation";
 import { MapPlaceIcon } from "@/features/map-places/icons";
 import { getMapPlaceCategory, type MapPlaceCategoryDefinition } from "@/features/map-places/categories";
@@ -34,7 +33,6 @@ export function UrbanHud(p:Props) {
   }, [p.selected]);
   const found=p.places.filter(place=>fold(place.name+" "+getMapPlaceCategory(place.category,p.categories).label).includes(fold(query.trim())));
   const options=[{value:"all",label:"Todo",iconName:"MapPin"},{value:"nearby",label:"Cerca de mí",iconName:"PersonStanding"},...(p.hasStories?[{value:"explora",label:"Con historia",iconName:""}]:[]),...p.categories];
-  const shortCity = p.city === "Talavera de la Reina" ? "Talavera" : p.city;
   const place=p.selected;
   const routes = p.routes ?? [];
   const [activeRoute, setActiveRoute] = useState<string | null>(null);
@@ -108,7 +106,7 @@ export function UrbanHud(p:Props) {
         </div></div>
       <button className={styles.dismiss} aria-label="Cerrar información del punto" onClick={closePlace}><X/></button>
     </article>:<button className={styles.city} aria-label={`Explorar ${p.places.length} lugares de ${p.city}`} onClick={()=>setPanel("search")}>
-      <span className={styles.kicker}><Compass/> Atlas urbano</span><span className={styles.cityName}>{shortCity}<ArrowDownRight/></span>
+      <span className={styles.kicker}><Compass/> Atlas urbano</span><span className={styles.cityName}>{p.city}<ArrowDownRight/></span>
       <span className={styles.cityMeta}>{p.places.length} {p.places.length===1?"lugar":"lugares"}{p.filter!=="all"&&filterName?" · "+filterName:""} <span>Explorar <ArrowUpRight/></span></span>
     </button>)}
   </div>;

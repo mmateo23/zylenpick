@@ -1,3 +1,5 @@
+import type { ScreenAppearance } from "./appearance";
+
 export const MAX_SCREEN_ITEMS = 40;
 export const SCREEN_POLL_MS = 10_000;
 export const SCREEN_LEASE_MS = 35_000;
@@ -29,6 +31,7 @@ export type ScreenPanel = ScreenSettings & {
   lastSeenAt: string | null;
   pairingExpiresAt: string | null;
   sources: ScreenSource[];
+  appearance?: ScreenAppearance | null;
 };
 export type ScreenSlide = Omit<ScreenSource, "startsAt"> & { seconds: number };
 export type ScreenManifest = {
@@ -36,6 +39,8 @@ export type ScreenManifest = {
   placement: "venue";
   slides: ScreenSlide[];
   serverTime: string;
+  appearance?: ScreenAppearance | null;
+  waitingImages?: string[];
 };
 
 export const screenVenueId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -106,7 +111,7 @@ export function screenLayout(sources: ScreenPiece[], current: ScreenPiece) {
   if (current.kind !== "product") return { layout: current.kind, products: [] };
   const products = sources.filter(item => item.kind === "product");
   const index = products.findIndex(item => item.id === current.id);
-  const layout = index % 3 === 1 ? "menu" : index % 3 === 2 ? "showcase" : "hero";
+  const layout: "menu" | "showcase" | "hero" = index % 3 === 1 ? "menu" : index % 3 === 2 ? "showcase" : "hero";
   const count = layout === "menu" ? 4 : layout === "showcase" ? 3 : 1;
   return { layout, products: products.slice(index).concat(products.slice(0, index)).slice(0, count) };
 }

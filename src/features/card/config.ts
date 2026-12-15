@@ -40,8 +40,9 @@ export function googleCardConfig() {
 }
 
 export function cardAvailability() {
+  const issuing = process.env.PICKYA_WALLET_MODE === "live" && process.env.PICKYA_CARD_ENABLE_PUBLIC === "true";
   return {
-    apple: process.env.PICKYA_CARD_ENABLE_PUBLIC === "true" && Boolean(appleCardConfig()),
-    google: process.env.PICKYA_CARD_ENABLE_PUBLIC === "true" && Boolean(googleCardConfig()),
+    apple: issuing && Boolean(appleCardConfig()),
+    google: issuing && Boolean(googleCardConfig()),
   };
 }

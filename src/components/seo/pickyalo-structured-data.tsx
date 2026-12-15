@@ -1,3 +1,4 @@
+import { pilotCity } from "@/features/cities/identity";
 import { getSiteUrl } from "@/lib/seo";
 
 const escapeJsonForHtml = (value: unknown) =>
@@ -17,6 +18,7 @@ export function PickyaloStructuredData() {
         "@id": organizationId,
         name: "Pickyalo",
         url: siteUrl,
+        areaServed: { "@type": "City", name: pilotCity.name },
         description:
           "Escaparate local curado para descubrir productos, comercios, lugares y acontecimientos cercanos.",
         logo: {

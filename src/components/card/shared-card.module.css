@@ -123,3 +123,8 @@
   .page a:active { transform: scale(.985); }
 }
 @keyframes enter { from { opacity: 0; transform: translateY(6px); } }
+.mini.page {min-height:0;border-radius:var(--radius-lg);overflow:hidden}
+.mini .layout {display:block}
+.mini .profile {position:static}
+.mini .pass {--gutter:1.15rem;--mark-size:2.5rem;min-height:22rem;padding-bottom:1.3rem}
+.mini .pass .name {font:italic 400 clamp(1.9rem,4vw,2.75rem)/1.05 Georgia,serif}

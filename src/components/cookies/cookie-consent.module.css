@@ -1,0 +1,15 @@
+.banner,.panel{background:#fff7e8;color:#24110e;border-color:#74131438;font-family:var(--font-body)}
+:global(.dark) :is(.banner,.panel){background:#321016;color:#fff7e8;border-color:#fff7e842}
+.banner{border-bottom:1px solid;padding:10px 16px}
+.row{max-width:1180px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:8px 18px;flex-wrap:wrap}
+.banner p,.panel p{font-size:.875rem;line-height:1.45}
+.actions{display:flex;flex-wrap:wrap;gap:7px}
+.actions button,.close{min-height:44px;border:1px solid currentColor;border-radius:8px;padding:5px 12px;font-size:.875rem;font-weight:650}
+.actions button:hover,.close:hover{background:#fde3ad;color:#24110e}
+.banner button:focus-visible,.panel :is(a,button):focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.overlay{position:fixed;inset:0;z-index:210;background:#19101599}
+.panel{position:fixed;z-index:211;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(440px,calc(100% - 24px));max-height:90dvh;overflow:auto;display:grid;gap:12px;padding:18px;border:1px solid;border-radius:12px}
+.header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.header h2{font:700 1.35rem/1.1 var(--font-display)}
+.panel a{display:inline-flex;align-items:center;min-height:44px;text-decoration:underline;width:fit-content}
+.close{min-width:44px;display:grid;place-items:center}

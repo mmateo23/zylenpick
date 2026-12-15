@@ -1,3 +1,4 @@
+import { cityDisplayName } from "@/features/cities/identity";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getDefaultMapPlacePlanRole } from "@/features/map-places/categories";
 import { parsePolygonGeometry } from "@/features/map-places/geometry";
@@ -103,7 +104,7 @@ export async function getPublishedMapPlaces(): Promise<PublicMapPlace[]> {
         sourceUrl: place.source_url,
         planRole: getDefaultMapPlacePlanRole(place.category),
         isPlanCandidate: false,
-        city: { slug: place.cities.slug, name: place.cities.name },
+        city: { slug: place.cities.slug, name: cityDisplayName(place.cities.slug, place.cities.name) },
       }));
     }
 
@@ -152,7 +153,7 @@ export async function getPublishedMapPlaces(): Promise<PublicMapPlace[]> {
       isPlanCandidate: false,
       city: {
         slug: place.cities.slug,
-        name: place.cities.name,
+        name: cityDisplayName(place.cities.slug, place.cities.name),
       },
     }));
   }
@@ -191,7 +192,7 @@ export async function getPublishedMapPlaces(): Promise<PublicMapPlace[]> {
     isPlanCandidate: place.is_plan_candidate,
     city: {
       slug: place.cities.slug,
-      name: place.cities.name,
+      name: cityDisplayName(place.cities.slug, place.cities.name),
     },
   }));
 }

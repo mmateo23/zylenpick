@@ -1,3 +1,4 @@
+import { CookiePreferencesLink } from "@/components/cookies/cookie-preferences-link";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -31,14 +32,13 @@ export default function CookiesPage() {
           <p>
             Las herramientas utilizadas son PostHog y Google Analytics. La
             finalidad es analítica interna y mejora de producto: entender el uso
-            general de la web, locales vistos, productos o platos vistos,
-            añadidos a cesta y pedidos confirmados.
+            general de la web, los comercios y productos consultados y las interacciones con el mapa.
           </p>
           <p>
             La base jurídica es tu consentimiento. Puedes rechazar la analítica
-            o cambiar tus preferencias desde el botón “Cambiar preferencias de
-            cookies” visible en la web.
+            o cambiar tus preferencias desde el pie de página.
           </p>
+          <CookiePreferencesLink />
           <p>
             PostHog está configurado con autocaptura desactivada, grabación de
             sesión desactivada, heatmaps desactivados y enmascarado de textos y

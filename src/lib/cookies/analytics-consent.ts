@@ -11,7 +11,8 @@ export function readAnalyticsConsent(): AnalyticsConsentStatus {
     return null;
   }
 
-  const value = window.localStorage.getItem(ANALYTICS_CONSENT_STORAGE_KEY);
+  let value: string | null;
+  try { value = window.localStorage.getItem(ANALYTICS_CONSENT_STORAGE_KEY); } catch { return null; }
 
   if (value === "accepted" || value === "rejected") {
     return value;
@@ -25,7 +26,7 @@ export function writeAnalyticsConsent(status: Exclude<AnalyticsConsentStatus, nu
     return;
   }
 
-  window.localStorage.setItem(ANALYTICS_CONSENT_STORAGE_KEY, status);
+  try { window.localStorage.setItem(ANALYTICS_CONSENT_STORAGE_KEY, status); } catch { return; }
   window.dispatchEvent(
     new CustomEvent<Exclude<AnalyticsConsentStatus, null>>(
       ANALYTICS_CONSENT_UPDATED_EVENT,

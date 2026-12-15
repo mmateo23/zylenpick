@@ -1,0 +1,63 @@
+.stage {
+  --wait-paper:#fff7e8;
+  --wait-ink:#42171d;
+  --wait-accent:#741314;
+  position:relative;isolation:isolate;display:grid;place-items:center;overflow:hidden;
+  width:100%; min-height:100dvh;padding:clamp(20px,5vw,80px);
+  background:var(--wait-paper);color:var(--wait-ink);font-family:var(--font-body);
+}
+.stage[data-style=cinematic],.stage[data-style=gastronomic] {
+  --wait-paper:#1a1015;--wait-ink:#fff7e8;--wait-accent:#fde3ad;
+}
+.ambient{position:absolute;inset:0;pointer-events:none;z-index:-1;overflow:hidden}
+.ambient::after{
+  content:"";position:absolute;inset:-15%;
+  background:radial-gradient(ellipse at 2% 20%,#c96a6340,transparent 58%),radial-gradient(ellipse at 90% 92%,#eac18273,transparent 52%);
+  animation:drift 20s ease-in-out infinite alternate;
+}
+.stage[data-style=gastronomic] .ambient::after {background:#210f15a0}
+.ambient>div{position:absolute;inset:0;opacity:0}
+.ambient>div:first-child{opacity:1}
+.ambient>div[data-count="2"]{animation:two-photos 20s infinite}
+.ambient>div[data-count="2"]:nth-child(2){animation-delay:-10s}
+.ambient>div[data-count="3"]{animation:three-photos 30s infinite}
+.ambient>div[data-count="3"]:nth-child(2){animation-delay:-20s}
+.ambient>div[data-count="3"]:nth-child(3){animation-delay:-10s}
+.content{width:min(100%,48rem);display:grid;gap:clamp(12px,2.2vw,26px);text-align:center;justify-items:center}
+.brand,.status{display:inline-flex;align-items:center;gap:8px;font-size:clamp(13px,1.55vw,20px);font-weight:650}
+.brand svg {width:1.15em;height:1.15em}
+.title,.stage h1{font:700 clamp(29px,5vw,65px)/1.02 var(--font-display);letter-spacing:-.02em;color:inherit;margin:0}
+.stage form{display:grid;gap:clamp(10px,2vw,22px);width:100%;justify-items:center}
+.stage form p{font-size:clamp(14px,1.7vw,22px);max-width:37ch;margin:0}
+.stage input{width:100%;min-height:64px;padding:.28em .1em;background:#fffdf6;color:#491119;border:2px solid #74131454;border-radius:.22em;text-align:center;letter-spacing:.065em;font:650 clamp(20px,5.7vw,68px)/1.1 var(--font-geist-mono),monospace}
+.stage input::placeholder{color:#875a60}
+.stage input {transition:background-color .2s,border-color .2s,box-shadow .2s}
+.stage input:focus {background:#fffaf0;border-color:var(--wait-accent);box-shadow:0 10px 24px #42171d19}
+.stage :is(button,a){display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:.58em 1.15em;border-radius:8px;background:var(--wait-accent);color:var(--wait-paper);font-weight:700}
+.stage button:disabled{opacity:.55}
+.stage :focus-visible{outline:3px solid var(--wait-accent);outline-offset:4px}
+.status{color:inherit}
+.stage[data-linked=true] .content{animation:arrive .32s ease-out both}
+@keyframes arrive{from{opacity:0;transform:translateY(7px)}}
+@keyframes drift{to{transform:translate3d(6%,4%,0)}}
+@keyframes two-photos{0%,43%{opacity:1}50%,93%{opacity:0}100%{opacity:1}}
+@keyframes three-photos{0%,28%{opacity:1}34%,94%{opacity:0}100%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.stage *,.ambient::after{animation:none!important}}
+.stage .ambient::before {
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(ellipse at center,transparent 35%,#65263426);
+}
+.stage[data-style=cinematic] .ambient::after {
+  background:radial-gradient(ellipse at 18% 18%,#8d394e63,transparent 55%),radial-gradient(ellipse at 90% 86%,#a064405c,transparent 52%);
+}
+.signal {width:.54em;height:.54em;border-radius:50%;background:currentColor;opacity:.72}
+.stage[data-preview=true] {container-type:size;padding:0}
+.stage[data-preview=true] .content {max-width:84cqw;gap:3cqmin}
+.stage[data-preview=true] .title {font-size:9cqmin}
+.stage[data-preview=true] :is(.brand,.status) {font-size:4cqmin}
+@media (prefers-reduced-motion:no-preference) {
+  .stage:not([data-preview=true]) .content {animation:wait-reveal .55s cubic-bezier(.2,.7,.2,1) both}
+  .stage[data-linked=true] .content {animation:linked-reveal .58s cubic-bezier(.2,.7,.2,1) both}
+  @keyframes wait-reveal {from{opacity:0;transform:translateY(12px)}}
+  @keyframes linked-reveal {from{opacity:0;transform:translateY(7px) scale(.98)}}
+}

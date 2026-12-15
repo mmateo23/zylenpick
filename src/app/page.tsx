@@ -6,7 +6,8 @@ import { madridToday, type HomeResult } from "@/components/home/home-discovery-m
 import { getCities } from "@/features/cities/services/cities-service";
 import { getSiteDesignConfig } from "@/features/design/services/site-design-service";
 import { getHomeCampaignImage, isHomeCampaignActive } from "@/features/design/site-design-config";
-import { getUpcomingEvents, publicEvents } from "@/features/events/events";
+import { publicEvents } from "@/features/events/events";
+import { getPublishedUpcomingEvents } from "@/features/events/agenda-public";
 import { getPublishedExploreMapEntries } from "@/features/explore/services/explore-service";
 import { getMapPlaceCategory } from "@/features/map-places/categories";
 import { getPublishedMapPlaceCategories } from "@/features/map-places/services/map-place-categories-service";
@@ -20,9 +21,9 @@ import { getBaseMetadata } from "@/lib/seo";
 export const revalidate = 900;
 
 export const metadata: Metadata = getBaseMetadata({
-  title: "Comercio local y lugares por descubrir en Talavera",
+  title: "Comercio local y lugares por descubrir en Talavera de la Reina",
   description:
-    "Platos reales, comercios y rincones de Talavera. Una selección local para elegir con los ojos y salir a descubrir.",
+    "Platos reales, comercios y rincones de Talavera de la Reina. Una selección local para elegir con los ojos y salir a descubrir.",
   path: "/",
 });
 
@@ -33,12 +34,12 @@ function resolved<T>(result: PromiseSettledResult<T>, fallback: T): T {
 export default async function HomePage(
   props: { searchParams?: Promise<Record<string, string | string[] | undefined>> }
 ) {
-  const searchParams = await props.searchParams;
+  const searchParams = (await props.searchParams) ?? {};
   const configured = isSupabaseConfigured();
   const params = new URLSearchParams();
-  Object.entries(searchParams ?? {}).forEach(([key, value]) => { if (typeof value === "string") params.set(key, value); });
+  Object.entries(searchParams).forEach(([key, value]) => { if (typeof value === "string") params.set(key, value); });
   // Independent public reads: one failed source must not take down the other paths.
-  const [cityRead, foodRead, placeRead, exploreRead, categoryRead, designRead, siteMediaRead] = await Promise.allSettled([
+  const [cityRead, foodRead, placeRead, exploreRead, categoryRead, designRead, siteMediaRead, eventRead] = await Promise.allSettled([
     configured ? getCities() : Promise.resolve([]),
     configured ? getHomeShowcase() : Promise.resolve({ featuredItems: [], latestItems: [] }),
     configured ? getPublishedMapPlaces() : Promise.resolve([]),
@@ -46,6 +47,7 @@ export default async function HomePage(
     configured ? getPublishedMapPlaceCategories() : Promise.resolve([]),
     getSiteDesignConfig(),
     getSiteMediaAssetMap(),
+    getPublishedUpcomingEvents(),
   ]);
   const cities = resolved(cityRead, []);
   const city = cities.find((entry) => entry.slug === params.get("ciudad"))
@@ -93,7 +95,7 @@ export default async function HomePage(
       latitude: place.latitude, longitude: place.longitude,
     });
   });
-  const upcomingEvents = getUpcomingEvents().filter((event) => event.city.slug === city?.slug);
+  const upcomingEvents = resolved(eventRead, []).filter((event) => event.city.slug === city?.slug);
   upcomingEvents.forEach((event) => results.push({
     id: `event-${event.slug}`, path: "eventos", kind: "event", title: event.title,
     subtitle: event.summary, category: event.tags[0]?.toLowerCase() ?? "", categoryLabel: event.tags[0] ?? "Evento",

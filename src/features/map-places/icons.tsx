@@ -1,4 +1,5 @@
 import type { ComponentProps } from "react";
+import dynamic from "next/dynamic";
 import {
   Accessibility,
   Activity,
@@ -54,15 +55,20 @@ const iconRegistry = {
 
 export const mapPlaceIconOptions = Object.keys(iconRegistry).sort();
 
-export function getMapPlaceIcon(iconName: string): LucideIcon {
-  return iconRegistry[iconName as keyof typeof iconRegistry] ?? MapPin;
-}
-
 type MapPlaceIconProps = Omit<ComponentProps<LucideIcon>, "ref"> & {
   name: string;
 };
 
+const CatalogIcon = dynamic(() => import("./catalog-icon"), {
+  loading: () => <MapPin size={18} aria-hidden />,
+});
+
+const curatedBySlug = Object.fromEntries(Object.entries(iconRegistry).map(([name, icon]) => [
+  name.replace(/([a-z])([A-Z\d])/g, "$1-$2").toLowerCase(), icon,
+]));
+
 export function MapPlaceIcon({ name, ...props }: MapPlaceIconProps) {
-  const Icon = getMapPlaceIcon(name);
-  return <Icon {...props} />;
+  const Icon = Object.hasOwn(iconRegistry, name) ? iconRegistry[name as keyof typeof iconRegistry]
+    : Object.hasOwn(curatedBySlug, name) ? curatedBySlug[name] : null;
+  return Icon ? <Icon {...props} /> : <CatalogIcon name={name} {...props} />;
 }

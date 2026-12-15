@@ -69,7 +69,7 @@ export async function getOwnedVenuesForCurrentUser(): Promise<OwnedVenue[]> {
   }
 
   const supabase = await createSupabaseServerClient();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("venue_memberships")
     .select(
       `
@@ -84,7 +84,8 @@ export async function getOwnedVenuesForCurrentUser(): Promise<OwnedVenue[]> {
     .eq("profile_id", user.id)
     .order("created_at", { ascending: true });
 
-  return ((data ?? []) as VenueMembershipRecord[])
+  if (error || !data || data.some(entry => !entry.venues)) throw new Error("No se pudieron leer los comercios.");
+  return (data as VenueMembershipRecord[])
     .map((membership) => {
       if (!membership.venues) {
         return null;

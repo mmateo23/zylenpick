@@ -1,85 +1,64 @@
 "use client";
 
-import Script from "next/script";
-import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useEffect } from "react";
+import { canTrackAnalytics } from "@/lib/analytics/analytics-privacy";
+import { readAnalyticsConsent, subscribeAnalyticsConsent } from "@/lib/cookies/analytics-consent";
 
-import {
-  readAnalyticsConsent,
-  subscribeAnalyticsConsent,
-  type AnalyticsConsentStatus,
-} from "@/lib/cookies/analytics-consent";
-
-const GA_MEASUREMENT_ID = "G-CVNZF0EVMY";
-
-type GtagConsentValue = "granted" | "denied";
-type GtagFunction = (
-  command: "consent",
-  action: "update",
-  parameters: {
-    analytics_storage: GtagConsentValue;
-    ad_storage?: GtagConsentValue;
-    ad_user_data?: GtagConsentValue;
-    ad_personalization?: GtagConsentValue;
-  },
-) => void;
-
-type GoogleAnalyticsWindow = Window & {
-  gtag?: GtagFunction;
+const id = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID || "G-CVNZF0EVMY";
+const disableKey = `ga-disable-${id}` as const;
+type AnalyticsWindow = Window & {
+  dataLayer?: IArguments[];
+  gtag?: (...args: unknown[]) => void;
   [key: `ga-disable-${string}`]: boolean | undefined;
 };
+let initialized = false;
+let lastPage = "";
 
 export function GoogleAnalyticsConsent() {
-  const privateRoute = usePathname().startsWith("/manage");
-  const [consentStatus, setConsentStatus] =
-    useState<AnalyticsConsentStatus>(null);
-
+  const pathname = usePathname();
+  const search = useSearchParams();
   useEffect(() => {
-    setConsentStatus(readAnalyticsConsent());
-    return subscribeAnalyticsConsent(setConsentStatus);
-  }, []);
-
-  useEffect(() => {
-    const browserWindow = window as unknown as GoogleAnalyticsWindow;
-
-    if (!privateRoute && consentStatus === "accepted") {
-      browserWindow[`ga-disable-${GA_MEASUREMENT_ID}`] = false;
-      browserWindow.gtag?.("consent", "update", {
-        analytics_storage: "granted",
-      });
-      return;
+    if (!/^G-[A-Z0-9]+$/.test(id)) return;
+    const browser = window as unknown as AnalyticsWindow;
+    function update() {
+      const allowed = readAnalyticsConsent() === "accepted" && canTrackAnalytics(window.location);
+      browser[disableKey] = !allowed;
+      if (!allowed) {
+        browser.gtag?.("consent", "update", {analytics_storage:"denied", ad_storage:"denied", ad_user_data:"denied", ad_personalization:"denied"});
+        lastPage = "";
+        return;
+      }
+      if (!initialized) {
+        browser.dataLayer = browser.dataLayer ?? [];
+        // gtag.js consumes the standard Arguments objects in dataLayer.
+        // eslint-disable-next-line prefer-rest-params
+        browser.gtag = function () { browser.dataLayer?.push(arguments); };
+        browser.gtag("js", new Date());
+        browser.gtag("config", id, {
+          send_page_view: false, allow_google_signals: false,
+          allow_enhanced_measurement: false,
+          allow_ad_personalization_signals: false, page_referrer: "",
+          page_location: window.location.origin + window.location.pathname,
+        });
+        const script = document.createElement("script");
+        script.src = "https://www.googletagmanager.com/gtag/js?id=" + id;
+        script.async = true;
+        script.referrerPolicy = "no-referrer";
+        document.head.append(script);
+        initialized = true;
+      }
+      browser.gtag?.("consent", "update", {analytics_storage:"granted", ad_storage:"denied", ad_user_data:"denied", ad_personalization:"denied"});
+      const page = window.location.origin + window.location.pathname;
+      if (page !== lastPage) {
+        browser.gtag?.("event", "page_view", { page_location: page, page_referrer: "" });
+        lastPage = page;
+      }
     }
-
-    browserWindow[`ga-disable-${GA_MEASUREMENT_ID}`] = true;
-    browserWindow.gtag?.("consent", "update", {
-      analytics_storage: "denied",
-      ad_storage: "denied",
-      ad_user_data: "denied",
-      ad_personalization: "denied",
-    });
-  }, [consentStatus, privateRoute]);
-
-  if (privateRoute || consentStatus !== "accepted") {
-    return null;
-  }
-
-  return (
-    <>
-      <Script
-        src={`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`}
-        strategy="afterInteractive"
-      />
-      <Script id="google-analytics" strategy="afterInteractive">
-        {`
-          window.dataLayer = window.dataLayer || [];
-          function gtag(){dataLayer.push(arguments);}
-          gtag('consent', 'update', {
-            analytics_storage: 'granted'
-          });
-          gtag('js', new Date());
-          gtag('config', '${GA_MEASUREMENT_ID}');
-        `}
-      </Script>
-    </>
-  );
+    update();
+    window.addEventListener("hashchange", update);
+    const stop = subscribeAnalyticsConsent(update);
+    return () => { window.removeEventListener("hashchange", update); stop(); };
+  }, [pathname, search]);
+  return null;
 }

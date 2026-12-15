@@ -184,7 +184,7 @@ export function MenuItemGalleryCard({
               priceAmount={item.priceAmount} currency={item.currency} priceDisplayMode={item.priceDisplayMode}
               priceDisplayText={item.priceDisplayText} pricesVisible={venue.pricesVisible} compact
             /></div>
-            <span className={profileStyles.detailsHint}>Detalles y alérgenos <ArrowUpRight size={15} aria-hidden="true" /></span>
+            <span className={profileStyles.detailsHint} aria-hidden="true"><ArrowUpRight size={17} /></span>
           </div>
         </button>
 

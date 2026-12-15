@@ -1,3 +1,4 @@
+import { CookiePreferencesLink } from "@/components/cookies/cookie-preferences-link";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
@@ -36,6 +37,7 @@ export function ZylenPickFooter({ theme = "light", compact = false }: ZylenPickF
           <a href="https://www.instagram.com/pickyalo/" target="_blank" rel="noreferrer">Instagram<ArrowUpRight size={12} aria-hidden="true" /></a>
           <Link href="/privacidad">Privacidad</Link>
           <Link href="/cookies">Cookies</Link>
+          <CookiePreferencesLink />
         </nav>
       </div>
     </div>

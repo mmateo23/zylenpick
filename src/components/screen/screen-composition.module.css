@@ -164,3 +164,23 @@
 }
 @keyframes reveal { from { opacity: .42; } }
 @keyframes settle { from { transform: translateY(1.35cqmin); } }
+.poster[data-palette=cream] {--paper:#fff7e8;--ink:#301412;--accent:#741314}
+.poster[data-palette=burgundy] {--paper:#741314;--ink:#fff7e8;--accent:#fde3ad}
+.poster[data-palette=charcoal] {--paper:#27272c;--ink:#fff7e8;--accent:#ffd2a3}
+.poster[data-palette=natural] {--paper:#284537;--ink:#fff7e8;--accent:#e0eeb9}
+.poster[data-palette=terracotta] {--paper:#8f432e;--ink:#fff7e8;--accent:#ffe0b5}
+.poster[data-palette=sand] {--paper:#ead8ba;--ink:#2c231e;--accent:#663717}
+.poster[data-palette=brand] {--paper:var(--screen-brand,#741314);--ink:#fff7e8;--accent:#fde3ad}
+.poster[data-layout=showcase][data-companions="0"] {grid-template:"art" 100% / 100%}
+.poster[data-layout=showcase][data-companions="1"] .strip {grid-template:100% / 100%}
+.poster[data-layout=showcase] .brand,.poster[data-layout=showcase] .headline,.poster[data-layout=showcase] .label {color:#fff7e8}
+.poster[data-layout=showcase] :is(.headline .price,.label b) {color:#fde3ad}
+.poster:is([data-layout=photo],[data-layout=promotion]) .art {background:color-mix(in srgb,var(--paper),#24110e 14%)}
+.poster[data-layout=photo] {--photo-fit:cover}
+@container (aspect-ratio < 1 / 1) {
+  .frame .poster[data-layout=menu] {grid-template:"art" minmax(0,44%) "copy" minmax(0,1fr) / 100%;padding:5cqmin}
+  .frame .poster[data-layout=menu] .copy {padding:2cqmin 1.5cqmin}
+  .frame .poster[data-layout=menu] .line {padding-block:2cqmin}
+  .frame .poster:is([data-layout=photo],[data-layout=promotion]) {grid-template:"art" minmax(0,65%) "copy" minmax(0,1fr) / 100%}
+  .frame .poster[data-layout=showcase][data-companions="0"] {grid-template:"art" 100% / 100%}
+}

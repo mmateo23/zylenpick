@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { ArrowDown, ArrowUp, Check, CircleHelp, Copy, Monitor, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, CircleHelp, Copy, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { updateScreen } from "@/features/screen/actions";
 import {
@@ -9,18 +9,24 @@ import {
   type ScreenPanel,
 } from "@/features/screen/model";
 import styles from "./screen.module.css";
-import { ScreenComposition } from "./screen-composition";
+import { Tabs } from "radix-ui";
+import { defaultAppearance, screenPairingUrl, type ScreenAppearance } from "@/features/screen/appearance";
+import { ScreenStylePreview } from "./screen-style-preview";
 
 const sourceNames = { photo: "Foto del comercio", product: "Producto", promotion: "Promoción" };
 
-export function ScreenManager({ venueId, panel }: { venueId: string; panel: ScreenPanel }) {
+export function ScreenManager({ venueId, panel, gate, brandColor }: { venueId: string; panel: ScreenPanel; gate: boolean; brandColor?: string }) {
   const router = useRouter();
+  const [tab, setTab] = useState(panel.paired ? "content" : "devices");
+  const [appearance, setAppearance] = useState<ScreenAppearance>(panel.appearance ?? defaultAppearance);
+  const [now, setNow] = useState(0);
   const [settings, setSettings] = useState({
     playlist: panel.playlist, revision: panel.revision, startsAt: panel.startsAt, endsAt: panel.endsAt,
   });
   const [startInput, setStartInput] = useState<string>();
   const [endInput, setEndInput] = useState<string>();
   const [mounted, setMounted] = useState(false);
+  const [previewId, setPreviewId] = useState("");
   const [selection, setSelection] = useState("");
   const [pairing, setPairing] = useState<{ code: string; expiresAt: string; issuedFrom: ScreenPanel }>();
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
@@ -33,27 +39,36 @@ export function ScreenManager({ venueId, panel }: { venueId: string; panel: Scre
     (panel === pairing.issuedFrom || panel.pairingExpiresAt === pairing.expiresAt);
   const pendingCode = currentCode && !expired;
 
-  useEffect(() => setMounted(true), []);
+  useEffect(() => {
+    setMounted(true);
+    setNow(Date.now());
+    const clock = window.setInterval(() => setNow(Date.now()), 5000);
+    return () => window.clearInterval(clock);
+  }, []);
+  useEffect(() => {
+    if (!pendingCode && (!panel.paired || tab !== "devices")) return;
+    const refresh = () => { if (!document.hidden) router.refresh(); };
+    const timer = window.setInterval(refresh, pendingCode ? 4000 : 15000);
+    window.addEventListener("online", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("online", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [pendingCode, panel.paired, router, tab]);
   useEffect(() => {
     if (!pairing) return;
     setExpired(false);
     const timer = window.setTimeout(() => setExpired(true), Math.max(0, Date.parse(pairing.expiresAt) - Date.now()));
     return () => window.clearTimeout(timer);
   }, [pairing]);
-  // Wait for the player to redeem the generated code. Refreshing only the Server
-  // Component leaves the unsaved selection intact.
-  useEffect(() => {
-    if (!pendingCode) return;
-    const timer = window.setInterval(() => router.refresh(), 4_000);
-    return () => window.clearInterval(timer);
-  }, [pendingCode, router]);
-
   const startsAt = startInput ?? (mounted ? localScreenDateTime(settings.startsAt) : "");
   const endsAt = endInput ?? (mounted ? localScreenDateTime(settings.endsAt) : "");
   const available = panel.sources.filter((source) => !settings.playlist.some((item) => item.sourceId === source.id));
   const byId = new Map(panel.sources.map((source) => [source.id, source]));
 
-  async function perform(operation: "pair" | "save" | "active" | "disconnect", input?: unknown) {
+  async function perform(operation: "pair" | "save" | "active" | "disconnect" | "appearance", input?: unknown) {
     if (pending) return;
     setPending(true);
     setNotice(undefined);
@@ -69,13 +84,14 @@ export function ScreenManager({ venueId, panel }: { venueId: string; panel: Scre
         setExpired(false);
         setCopyFeedback(undefined);
       }
-      if (operation === "save") setSettings((current) => ({ ...current, revision: result.revision ?? current.revision }));
+      if (operation === "save" || operation === "appearance") setSettings((current) => ({ ...current, revision: result.revision ?? current.revision }));
       if (operation === "disconnect") {
         setPairing(undefined);
         setConfirmDisconnect(false);
       }
       const messages = {
         save: "Programación guardada.",
+        appearance: "Apariencia publicada. La TV la recibirá al sincronizarse.",
         active: input ? "Reproducción activada." : "Reproducción pausada.",
         disconnect: "Pantalla desvinculada.",
       };
@@ -114,8 +130,13 @@ export function ScreenManager({ venueId, panel }: { venueId: string; panel: Scre
   const pairingCode = pairing?.code.match(/.{4}/g)?.join("-");
   const currentFeedback = copyFeedback?.code === pairingCode ? copyFeedback : undefined;
   const lastSeen = mounted && panel.lastSeenAt ? new Date(panel.lastSeenAt).toLocaleString("es-ES") : null;
-  const deviceStatus = panel.active ? "Activa" : panel.paired ? "En pausa" : "Por vincular";
-  const preview = settings.playlist.map((item) => byId.get(item.sourceId)).find(Boolean);
+  const freshSignal = Boolean(now && panel.lastSeenAt && now - Date.parse(panel.lastSeenAt) < 90_000);
+  const deviceStatus = !panel.paired ? "Por vincular" : !now ? "Vinculada" :
+    freshSignal ? "Señal reciente" : "Sin señal reciente";
+  const linked = pairing && !currentCode && panel.paired && !panel.pairingExpiresAt;
+  const previewSources = settings.playlist.flatMap(item => byId.get(item.sourceId) ?? []);
+  const preview = previewSources.find(piece => piece.id === previewId) ?? previewSources[0];
+
 
   async function copyPairingCode() {
     if (!pendingCode || !pairing || !pairingCode || Date.parse(pairing.expiresAt) <= Date.now()) return;
@@ -148,33 +169,31 @@ export function ScreenManager({ venueId, panel }: { venueId: string; panel: Scre
     setCopyFeedback({ code: pairingCode, copied });
   }
 
+  const pairingUrl = mounted ? screenPairingUrl(window.location.origin) : null;
+  const loopback = mounted && /^(localhost|127(?:\\.\\d+){3}|\\[::1\\])$/.test(window.location.hostname);
+
   return (
-    <div className={styles.workspace}>
+    <Tabs.Root value={tab} onValueChange={setTab} className={styles.screenTabs} data-view={tab}>
+      <Tabs.List className={styles.tabList} aria-label="Gestión de Screen">
+        <Tabs.Trigger value="content">Contenido</Tabs.Trigger>
+        <Tabs.Trigger value="appearance">Apariencia</Tabs.Trigger>
+        <Tabs.Trigger value="devices">Dispositivos</Tabs.Trigger>
+      </Tabs.List>
       {notice && <p className={styles.notice} role={notice.error ? "alert" : "status"}>{notice.message}</p>}
 
-      <section className={`${styles.card} ${styles.deviceCard}`} aria-labelledby="device-title">
+      <Tabs.Content value="devices" className={`${styles.card} ${styles.deviceCard}`} aria-labelledby="device-title">
         <div className={styles.sectionTitle}>
           <div>
-            <h2 id="device-title">Pantalla</h2>
-            {lastSeen && <p>Última conexión {lastSeen}</p>}
+            <h2 id="device-title">Televisión</h2>
+            {panel.paired && <p>Reproducción {panel.active ? "activada" : "en pausa"}</p>}
+            {lastSeen && <p>Última señal · {lastSeen}</p>}
           </div>
-          <span className={styles.status} data-active={panel.active}>{deviceStatus}</span>
+          <span className={styles.status} data-active={freshSignal}>{deviceStatus}</span>
         </div>
 
-        <figure className={styles.preview}>
-          <div className={styles.previewFrame}>
-            {preview ? (
-              <ScreenComposition current={preview} sources={[preview]} preview />
-            ) : (
-              <span className={styles.previewEmpty}>
-                <Monitor aria-hidden="true" size={40} strokeWidth={1.4} />
-                Sin piezas en la lista
-              </span>
-            )}
-          </div>
-          <figcaption className={styles.previewLabel}>Vista previa de la lista</figcaption>
-        </figure>
-
+        {linked && <p role="status">Conexión confirmada. La televisión está vinculada.</p>}
+        {!panel.paired && <p>En la TV, abre <a className={styles.pairUrl} href={pairingUrl ?? SCREEN_URL} target="_blank" rel="noreferrer">{pairingUrl ?? SCREEN_URL}</a>. {gate && "Entra con la clave del piloto. "}Introduce el código que generes aquí.</p>}
+        {loopback && <p>Para vincular desde otro dispositivo, abre el panel con la dirección de este equipo en la red local.</p>}
         {panel.paired ? (
           <div className={styles.deviceControls}>
             <button type="button" className={styles.primary} disabled={pending || (!panel.active && !panel.playlist.length)}
@@ -195,7 +214,7 @@ export function ScreenManager({ venueId, panel }: { venueId: string; panel: Scre
           <div className={styles.pairing}>
             <div className={styles.pairingHeader}>
               <h3>Código de vinculación</h3>
-              <p>Válido durante 10 minutos</p>
+              <p>Caduca a las {new Date(pairing!.expiresAt).toLocaleTimeString("es-ES")}</p>
             </div>
             <output ref={codeOutput} className={styles.displayCode}>{pairingCode}</output>
             <div className={styles.actions}>
@@ -238,8 +257,16 @@ export function ScreenManager({ venueId, panel }: { venueId: string; panel: Scre
               onClick={() => setConfirmDisconnect(true)}>Desvincular</button>
           )}
         </div>
-      </section>
+      </Tabs.Content>
 
+      <Tabs.Content value="appearance" className={styles.studioPanel}>
+        <ScreenStylePreview current={preview} sources={previewSources} onPiece={setPreviewId}
+          brandColor={brandColor} appearance={appearance} pending={pending}
+          supported={panel.appearance !== undefined} onChange={setAppearance}
+          onPublish={() => void perform("appearance", { appearance, revision: settings.revision })}/>
+      </Tabs.Content>
+
+      <Tabs.Content value="content">
       <form className={`${styles.card} ${styles.programCard}`} onSubmit={save} aria-labelledby="program-title">
         <div className={styles.sectionTitle}>
           <h2 id="program-title">Programación</h2>
@@ -250,16 +277,20 @@ export function ScreenManager({ venueId, panel }: { venueId: string; panel: Scre
           <label htmlFor="screen-source">Añadir del catálogo</label>
           <select id="screen-source" value={selection} onChange={(event) => setSelection(event.target.value)}>
             <option value="">Selecciona una pieza</option>
-            {available.map((source) => (
-              <option key={source.id} value={source.id}>
-                {source.id === "photo:qr" ? "Foto del QR" : sourceNames[source.kind]} · {source.title}
-              </option>
-            ))}
+            {(["product","photo","promotion"] as const).map(kind => {
+              const group = available.filter(source => source.kind === kind);
+              return group.length > 0 && <optgroup key={kind} label={sourceNames[kind]}>
+                {group.map(source => <option key={source.id} value={source.id}>
+                  {source.id === "photo:qr" ? "Foto del QR" : source.title}
+                </option>)}
+              </optgroup>;
+            })}
           </select>
           <button type="button" className={styles.secondary}
             disabled={!available.some((source) => source.id === selection) || settings.playlist.length >= MAX_SCREEN_ITEMS}
             onClick={() => {
               setSettings({ ...settings, playlist: [...settings.playlist, { sourceId: selection, seconds: 8 }] });
+              setPreviewId(selection);
               setSelection("");
             }}><Plus size={17} aria-hidden="true" /> Añadir</button>
         </div>
@@ -315,6 +346,7 @@ export function ScreenManager({ venueId, panel }: { venueId: string; panel: Scre
           <button type="submit" className={styles.primary} disabled={pending || !mounted}>Guardar programación</button>
         </div>
       </form>
-    </div>
+      </Tabs.Content>
+    </Tabs.Root>
   );
 }

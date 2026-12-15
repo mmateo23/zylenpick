@@ -1,6 +1,7 @@
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
+import { cityDisplayName } from "@/features/cities/identity";
 import type { City } from "@/features/cities/types";
 
 function mapCity(row: {
@@ -14,7 +15,7 @@ function mapCity(row: {
   return {
     id: row.id,
     slug: row.slug,
-    name: row.name,
+    name: cityDisplayName(row.slug, row.name),
     region: row.region,
     heroImageUrl: row.hero_image_url,
     heroVideoUrl: row.hero_video_url ?? null,

@@ -6,6 +6,8 @@ import {
   visibleScreenSlides, type ScreenManifest,
 } from "@/features/screen/model";
 import styles from "./screen.module.css";
+import { parseScreenAppearance } from "@/features/screen/appearance";
+import { ScreenWaiting } from "./screen-waiting";
 import { ScreenComposition } from "./screen-composition";
 
 type DeviceState =
@@ -21,6 +23,12 @@ export function ScreenPlayer() {
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  useEffect(() => {
+    if (!confirming) return;
+    const timer = window.setTimeout(() => setConfirming(false), 1250);
+    return () => window.clearTimeout(timer);
+  }, [confirming]);
 
   useEffect(() => {
     let active = true;
@@ -120,6 +128,7 @@ export function ScreenPlayer() {
         return;
       }
       setCode("");
+      setConfirming(true);
       setDevice({ state: "checking" });
       restartPolling((current) => current + 1);
     } catch {
@@ -129,11 +138,15 @@ export function ScreenPlayer() {
     }
   }
 
-  if (slide) {
+  const appearance = device.state === "ready" && !leaseExpired ? parseScreenAppearance(device.manifest.appearance) : null;
+
+  if (slide && !confirming) {
     return (
       <main className={styles.player}>
-        <ScreenComposition current={slide} sources={slides}
+        <div className={styles.playbackFrame} data-reveal data-orientation={appearance?.orientation}>
+        <ScreenComposition current={slide} sources={slides} palette={appearance?.palette} brandColor={appearance?.brandColor}
           onFailure={url => setFailedImages(previous => previous.includes(url) ? previous : [...previous, url])} />
+        </div>
         <button type="button" className={styles.fullscreen} onClick={() => {
           void document.documentElement.requestFullscreen?.().catch(() => undefined);
         }}>Pantalla completa</button>
@@ -148,24 +161,28 @@ export function ScreenPlayer() {
     : device.state === "ready" ? "Esperando contenido"
     : "Conectando";
 
-  return (
-    <main className={styles.player}>
-      <section className={styles.playerCard}>
-        <h1>Pickya Screen</h1>
+  const linked = device.state === "ready" && !leaseExpired;
+  return <main className={styles.player}>
+    <ScreenWaiting variant={appearance?.waitingStyle} images={device.state === "ready" && !leaseExpired ? device.manifest.waitingImages : undefined}
+      linked={linked} title={device.state === "unpaired" || device.state === "locked" ? undefined : linked ? "Pantalla vinculada" : "Pickya Screen"} status={confirming && linked ? "Conexión confirmada" : device.state === "unpaired" ? "Lista para vincular" : message}>
         {device.state === "unpaired" ? (
           <form onSubmit={pair} className={styles.form}>
-            <label htmlFor="screen-code">Código de vinculación</label>
-            <p>Genéralo desde el panel de tu comercio e introdúcelo aquí.</p>
+            <h1>Vincula tu pantalla</h1>
+            <p>En Pickyalo Business, abre Pickya Screen y genera un código. Introdúcelo aquí. Caduca a los 10 minutos.</p>
             <input id="screen-code" className={styles.codeInput} autoComplete="off" autoCapitalize="characters"
-              maxLength={14} value={code} onChange={(event) => setCode(event.target.value)} required />
-            <button type="submit" className={styles.primary} disabled={submitting}>
+              aria-label="Código de vinculación de 12 caracteres" placeholder="••••  ••••  ••••" spellCheck={false}
+              maxLength={32} value={code} onChange={(event) => {
+                const clean = event.target.value.toUpperCase().replace(/[\s-]/g, "").slice(0,12);
+                setCode(clean.match(/.{1,4}/g)?.join(" ") ?? "");
+                setError("");
+              }} required />
+            <button type="submit" disabled={submitting || code.replaceAll(" ", "").length !== 12}>
               {submitting ? "Vinculando…" : "Vincular pantalla"}
             </button>
             {error && <p role="alert">{error}</p>}
           </form>
-        ) : <p role="status">{message}</p>}
+        ) : null}
         {device.state === "locked" && <a className={styles.secondary} href={SCREEN_URL}>Volver a entrar</a>}
-      </section>
-    </main>
-  );
+    </ScreenWaiting>
+  </main>;
 }

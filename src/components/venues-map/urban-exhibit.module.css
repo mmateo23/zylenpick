@@ -210,3 +210,6 @@
   @keyframes rotate {to {transform:rotate(360deg)}}
   @keyframes breathe {0%,100% {opacity:.25; transform:scale(.97)} 50% {opacity:.75; transform:scale(1.03)}}
 }
+.audioMeta {display:grid;justify-items:end;align-items:center;font-size:.81rem}
+.audioMeta select {min-height:44px;padding-inline:5px;border:0;background:transparent;color:inherit;font-weight:650}
+.audioMeta option {background:var(--paper);color:var(--ink)}

@@ -19,14 +19,9 @@ export default async function AccountPage() {
 
   const [profile, ownedVenues] = await Promise.all([
     getCurrentProfile(),
-    getOwnedVenuesForCurrentUser(),
+    getOwnedVenuesForCurrentUser().catch(() => null),
   ]);
   const isMerchant = profile?.role === "merchant";
-  const screenVenues = isMerchant
-    ? ownedVenues.filter(({ membershipRole }) => membershipRole === "owner" || membershipRole === "manager")
-    : [];
-  const [singleScreenVenue] = screenVenues.length === 1 ? screenVenues : [];
-
   return (
     <main className="mx-auto w-full max-w-md px-4 pb-20 pt-6 text-[color:var(--foreground)] sm:px-6">
       <section className="app-shell-shadow rounded-[2rem] border border-[color:var(--border)] bg-[color:var(--surface)] p-5 sm:p-6">
@@ -49,39 +44,17 @@ export default async function AccountPage() {
 
           <div className="rounded-[1.3rem] bg-[color:var(--surface-strong)] p-4">
             <p className="text-sm text-[color:var(--muted-strong)]">Comercios asociados</p>
-            <p className="mt-1 text-lg font-semibold">{ownedVenues.length}</p>
+            <p className="mt-1 text-lg font-semibold">{ownedVenues?.length ?? "—"}</p>
           </div>
         </div>
 
-        <section className="mt-6 rounded-[1.5rem] border border-[color:var(--border)] bg-[color:var(--surface-strong)] p-5" aria-labelledby="account-screen-title">
-          <h2 id="account-screen-title" className="text-lg font-semibold">Pickya Screen</h2>
-          {screenVenues.length > 0 ? (
-            <>
-              <p className="mt-2 text-sm leading-6">
-                {singleScreenVenue
-                  ? `Gestiona la pantalla de ${singleScreenVenue.name} desde el móvil.`
-                  : "Elige un comercio para gestionar su pantalla desde el móvil."}
-              </p>
-              <Link
-                href={singleScreenVenue ? `/panel-comercio/${singleScreenVenue.id}/screen` : "/panel-comercio"}
-                className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-[color:var(--cta-primary-bg)] px-4 py-2 text-sm font-semibold text-[color:var(--cta-primary-text)]"
-              >
-                {singleScreenVenue ? "Gestionar Pickya Screen" : "Abrir Mis comercios"}
-              </Link>
-            </>
-          ) : (
-            <>
-              <p className="mt-2 text-sm leading-6">
-                Tu cuenta necesita acceso como propietario o gestor de un comercio. Pide a Pickyalo que vincule esta cuenta al comercio que quieras gestionar.
-              </p>
-              <Link href="/unete#solicitud" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">
-                Contactar por mi comercio
-              </Link>
-            </>
-          )}
-        </section>
-
-        {ownedVenues.length > 0 && (
+        {isMerchant && (
+          <Link href="/panel-comercio" className="mt-6 flex min-h-12 items-center justify-center rounded-xl bg-[color:var(--cta-primary-bg)] px-4 font-semibold text-[color:var(--cta-primary-text)]">
+            Abrir mi panel comercial
+          </Link>
+        )}
+        {!ownedVenues && <p role="alert">No se han podido consultar tus comercios.</p>}
+        {ownedVenues && ownedVenues.length > 0 && (
           <section aria-labelledby="account-venues-title" className="mt-5">
             <h2 id="account-venues-title" className="text-sm font-semibold">Tus comercios</h2>
             <ul className="mt-2 space-y-2">
@@ -95,12 +68,6 @@ export default async function AccountPage() {
               ))}
             </ul>
           </section>
-        )}
-
-        {isMerchant && screenVenues.length <= 1 && (
-          <Link href="/panel-comercio" className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">
-            Mis comercios
-          </Link>
         )}
 
         <div className="mt-5 flex flex-wrap gap-3 [&>*]:flex-1">

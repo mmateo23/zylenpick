@@ -53,7 +53,7 @@
   font-size: var(--type-small);
   font-weight: 650;
 }
-.locality span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.locality span { max-width: 13rem; text-wrap: balance; text-align: start; line-height: 1.15; }
 .locality svg { flex-shrink: 0; }
 .logoDark { display: none; }
 :global(.dark) .logoLight { display: none; }

@@ -12,55 +12,50 @@ export function getLandmarkImage(place: PublicMapPlace) {
   return null;
 }
 
-export function hideLandmark(marker: Marker) {
-  delete marker.getElement().dataset.landmark;
-}
-
-function syncLandmark(marker: Marker, url: string | null, show: boolean) {
+function syncLandmark(marker: Marker, url: string | null) {
   const element = marker.getElement();
-  if ((url ?? undefined) !== element.dataset.landmarkUrl) {
-    element.querySelector(".urban-landmark-art")?.remove();
-    delete element.dataset.landmarkReady;
-    delete element.dataset.landmarkRequested;
-    if (url) element.dataset.landmarkUrl = url;
-    else delete element.dataset.landmarkUrl;
-  }
-  if (!show || !url) {
-    hideLandmark(marker);
+  if ((url ?? undefined) === element.dataset.landmarkUrl) return;
+  element.querySelector(".urban-landmark-art")?.remove();
+  delete element.dataset.landmarkReady;
+  delete element.dataset.landmarkFailed;
+  if (!url) {
+    delete element.dataset.landmarkUrl;
+    delete element.dataset.landmarkSize;
     return;
   }
-  element.dataset.landmark = "true";
-  if (element.dataset.landmarkRequested) return;
-  element.dataset.landmarkRequested = "true";
+  element.dataset.landmarkUrl = url;
 
   const image = new Image();
   image.className = "urban-landmark-art";
   image.alt = "";
   image.decoding = "async";
+  image.draggable = false;
   image.onload = () => {
     if (image.parentElement === element) element.dataset.landmarkReady = "true";
   };
-  image.onerror = () => image.remove();
+  image.onerror = () => {
+    if (image.parentElement !== element) return;
+    element.dataset.landmarkFailed = "true";
+    image.remove();
+  };
   element.append(image);
   image.src = url;
 }
 
 export function refreshLandmarkMarkers(map: MapboxMap, entries: MarkerEntry[], selected?: string) {
+  const landmarks = entries.map((entry) => ({ ...entry, url: getLandmarkImage(entry.place) }));
+  if (!landmarks.some(({ marker, url }) => url || marker.getElement().dataset.landmarkUrl)) return;
   const zoom = map.getZoom();
-  if (zoom < 15.6 || map.isMoving()) {
-    for (const { marker } of entries) hideLandmark(marker);
-    return;
-  }
-  if (!entries.some(({ place, marker }) => getLandmarkImage(place) || marker.getElement().dataset.landmarkUrl)) return;
   const canvas = map.getCanvas();
-  const locations = entries.map((entry) => ({ ...entry, anchor: map.project(entry.marker.getLngLat()) }));
-  for (const { marker, place, anchor } of locations) {
-    const url = getLandmarkImage(place);
+  const locations = landmarks.map((entry) => ({ ...entry, anchor: map.project(entry.marker.getLngLat()) }));
+  for (const { marker, place, anchor, url } of locations) {
+    syncLandmark(marker, url);
+    if (!url) continue;
     const closeEnough = zoom >= 16 || (place.id === selected && zoom >= 15.6);
     const withinView = anchor.x >= 60 && anchor.x <= canvas.clientWidth - 60 && anchor.y >= 108;
-    const overlaps = closeEnough && url && locations.some((other) =>
-      other.place.id !== place.id && Math.abs(other.anchor.x - anchor.x) < 70 &&
+    const overlaps = closeEnough && withinView && locations.some((other) =>
+      other.place.id !== place.id && Math.abs(other.anchor.x - anchor.x) < (other.url ? 110 : 80) &&
       other.anchor.y > anchor.y - 115 && other.anchor.y < anchor.y + 22);
-    syncLandmark(marker, url, closeEnough && withinView && !overlaps && !marker.getElement().dataset.separated);
+    marker.getElement().dataset.landmarkSize = closeEnough && withinView && !overlaps ? "large" : "compact";
   }
 }

@@ -14,10 +14,11 @@ export function newScreenCode() {
 }
 
 export async function screenCommand(
-  actorId: string, venueId: string, operation: "read" | "pair" | "save" | "active" | "disconnect",
+  actorId: string, venueId: string, operation: "read" | "pair" | "save" | "active" | "disconnect" | "appearance",
   payload: Json = {},
 ) {
-  const { data, error } = await createSupabaseAdminClient().rpc("manage_venue_screen", {
+  const db = createSupabaseAdminClient((url, init) => fetch(url, { ...init, cache: "no-store" }));
+  const { data, error } = await db.rpc("manage_venue_screen", {
     p_actor_id: actorId, p_venue_id: venueId, p_operation: operation, p_payload: payload,
   });
   if (error) throw new Error("Pickya Screen temporalmente no disponible.");
@@ -26,8 +27,7 @@ export async function screenCommand(
 
 export async function getScreenPanel(actorId: string, venueId: string) {
   const panel = await screenCommand(actorId, venueId, "read") as ScreenPanel | null;
-  const preview = panel?.sources.find(source => source.id === panel.playlist[0]?.sourceId);
-  if (preview) await labelScreenProducts([preview]);
+  if (panel) await labelScreenProducts(panel.sources);
   return panel;
 }
 

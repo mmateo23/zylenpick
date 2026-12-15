@@ -1,5 +1,7 @@
 "use client";
 
+import { qrImage } from "@/features/venues/qr-image";
+
 import {
   Check,
   Copy,
@@ -43,15 +45,7 @@ export function TrackingLinkGenerator() {
 
     if (!result.url) return;
 
-    void import("qrcode")
-      .then(({ toDataURL }) =>
-        toDataURL(result.url, {
-          width: 640,
-          margin: 2,
-          errorCorrectionLevel: "M",
-          color: { dark: "#741314", light: "#FFF7E8" },
-        }),
-      )
+    void qrImage(result.url)
       .then((dataUrl) => {
         if (!cancelled) setQrDataUrl(dataUrl);
       })

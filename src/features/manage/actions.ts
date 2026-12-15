@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidateManagedCatalogue } from "./revalidate";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { mapManagedVenue } from "./service";
 import { isManageChange, MANAGE_TOKEN_PATTERN } from "./validation";
@@ -17,17 +17,7 @@ export async function updateManagedVenue(token: string, change: unknown): Promis
     if (error) return { ok: false, message: "No se ha guardado. Vuelve a intentarlo." };
     if (!data) return { ok: false, expired: true, message: "Este enlace ya no está activo. Pide a Pickyalo el nuevo enlace." };
     const venue = mapManagedVenue(data);
-    // Reuse public catalogue paths; never put bearer tokens into cache keys.
-    for (const path of ["/", "/platos", "/mapa", "/zonas", "/cities", `/q/${venue.slug}`,
-      `/panel/locales/${venue.id}`, `/panel/locales/${venue.id}/platos`, "/panel/platos"]) {
-      revalidatePath(path);
-    }
-    if (venue.citySlug) {
-      for (const prefix of ["/zonas", "/cities"]) {
-        revalidatePath(`${prefix}/${venue.citySlug}`);
-        revalidatePath(`${prefix}/${venue.citySlug}/venues/${venue.slug}`);
-      }
-    }
+    revalidateManagedCatalogue(venue);
     return { ok: true, venue };
   } catch {
     return { ok: false, message: "No se ha podido confirmar el cambio. Comprueba tu conexión y recarga." };

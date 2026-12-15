@@ -1,10 +1,9 @@
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
-import { cardOrigin } from "@/features/card/config";
-import { getCardDestination, type PickyaCard } from "@/features/card/model";
+import { cityDisplayName } from "@/features/cities/identity";
 import { publicLabel } from "@/features/pricing/public-label";
 import { screenVenueId, type ScreenPiece } from "@/features/screen/model";
-import { getSiteUrl } from "@/lib/seo";
+
 import type { Database } from "@/types/database";
 
 // Ignore signed-in cookies (including staff sessions) for both public surfaces.
@@ -15,46 +14,35 @@ function catalogue() {
   });
 }
 
-export async function cardCatalogue(card: PickyaCard) {
-  if (!card.active) return null;
-  try {
-    const db = catalogue();
-    const signal = AbortSignal.timeout(2500);
-    const target = new URL(card.destination);
-    const site = getCardDestination(getSiteUrl());
-    const own = [cardOrigin(), site && new URL(site).origin, "https://www.pickyalo.com", "https://pickyalo.com"]
-      .includes(target.origin);
-    const { data } = await db.from("venues")
-      .select("id,slug,address,cover_url,logo_url,website,prices_visible,cities!inner(slug,name)")
-      .eq("name", card.organization).eq("is_active", true).eq("is_published", true)
-      .eq("capture_status", "complete").eq("cities.is_active", true).abortSignal(signal);
-    // read_venue_card does not expose a venue id. Never match by name alone.
-    const candidates = data?.flatMap(venue => {
-      if (!venue.cities) return [];
-      const href = `/zonas/${encodeURIComponent(venue.cities.slug)}/venues/${encodeURIComponent(venue.slug)}`;
-      if (!(own && target.pathname === href) &&
-        !(venue.website && getCardDestination(venue.website) === target.href)) return [];
-      return [{ venue, href, city: venue.cities.name }];
-    });
-    if (candidates?.length !== 1) return null;
-    const [{ venue, href, city }] = candidates;
-    const { data: items } = await db.from("menu_items")
-      .select("id,name,image_url,is_featured,price_amount,currency,price_display_mode,price_display_text")
-      .eq("venue_id", venue.id).eq("is_available", true).eq("capture_status", "complete")
-      .order("is_featured", { ascending: false }).order("sort_order").order("name").limit(6).abortSignal(signal);
-    return {
-      href, city, address: venue.address, logo: venue.logo_url, cover: venue.cover_url,
-      products: (items ?? []).map(item => ({
-        id: item.id, name: item.name, photo: item.image_url, featured: item.is_featured,
-        price: publicLabel(item, venue.prices_visible),
-      })),
-    };
-  } catch {
-    return null; // A missing public catalogue must not block contact or Wallet.
-  }
+// Public projection, even for the merchant preview. No cookies or privileged reads.
+export async function businessCatalogue(venueId: string, limit?: number) {
+  if (!screenVenueId.test(venueId)) return null;
+  const db = catalogue();
+  const signal = AbortSignal.timeout(4500);
+  const { data: venue, error } = await db.from("venues")
+    .select("id,slug,address,cover_url,logo_url,prices_visible,qr_enabled,cities!inner(slug,name)")
+    .eq("id", venueId).eq("is_active", true).eq("is_published", true)
+    .eq("capture_status","complete").eq("cities.is_active", true).abortSignal(signal).maybeSingle();
+  if (error) throw new Error("No se pudo consultar la ficha.");
+  if (!venue?.cities) return null;
+  const items = db.from("menu_items")
+    .select("id,name,image_url,is_featured,price_amount,currency,price_display_mode,price_display_text")
+    .eq("venue_id", venue.id).eq("is_available", true).eq("capture_status", "complete")
+    .order("is_featured", {ascending:false}).order("sort_order").order("name").abortSignal(signal);
+  const result = await (limit ? items.limit(limit) : items);
+  if (result.error) throw new Error("No se pudo consultar el catálogo.");
+  return {
+    href: `/zonas/${encodeURIComponent(venue.cities.slug)}/venues/${encodeURIComponent(venue.slug)}`,
+    slug: venue.slug, qr: venue.qr_enabled, city: cityDisplayName(venue.cities.slug, venue.cities.name), address: venue.address,
+    logo: venue.logo_url, cover: venue.cover_url,
+    products: result.data.map(item => ({
+      id: item.id, name: item.name, photo: item.image_url, featured: item.is_featured,
+      price: publicLabel(item, venue.prices_visible),
+    })),
+  };
 }
 
-export type CardCatalogue = Awaited<ReturnType<typeof cardCatalogue>>;
+export type CardCatalogue = Awaited<ReturnType<typeof businessCatalogue>>;
 
 export async function labelScreenProducts(sources: ScreenPiece[]) {
   const ids = sources.filter(s => s.kind === "product" && s.id.startsWith("product:"))

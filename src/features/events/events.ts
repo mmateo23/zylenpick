@@ -19,13 +19,16 @@ export type PublicEvent = {
   city: { name: string; slug: string };
   locationLabel: string;
   venueNote?: string;
-  accessLabel: string;
+  accessLabel?: string;
   accessNote?: string;
-  organizer: string;
-  websiteUrl: string;
+  organizer?: string;
+  websiteUrl?: string;
   sourceUrl: string;
   sourceLabel: string;
   verifiedOn: string;
+  startsAt?: string | null;
+  endsAt?: string | null;
+  sources?: { url: string; publisher: string; accessed: string }[];
   imageUrl?: string;
   homeImageUrl?: string;
   imageAlt?: string;
@@ -35,9 +38,7 @@ export type PublicEvent = {
 };
 
 /**
- * Editorial events stay deliberately small for now. The shape is ready for
- * records from Supabase later, while this first verified example remains easy
- * to audit and update from its official source.
+ * Legacy editorial archive, kept for existing URLs and campaigns.
  */
 export const publicEvents: PublicEvent[] = [
   {

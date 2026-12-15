@@ -1,4 +1,4 @@
-const privatePath = /^\/(?:entrada|manage|panel(?:-comercio)?|screen|card|cuenta|acceder|api|demo|_next|checkout)(?:\/|$)/i;
+const privatePath = /^\/(?:entrada|manage|panel(?:-comercio)?|screen|card|wallet|cuenta|acceder|api|demo|_next|checkout)(?:\/|$)/i;
 const sensitiveParameter = /^(?:next|unlock|.*token.*|.*password.*|.*secret.*|.*credential.*|code|key|authorization)$/i;
 
 export function canTrackAnalytics(location: { pathname: string; search: string; hash?: string }) {

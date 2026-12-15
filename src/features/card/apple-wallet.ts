@@ -1,12 +1,11 @@
 import "server-only";
 
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { readFile } from "node:fs/promises";
 import { connect } from "node:http2";
-import { join } from "node:path";
-import { PKPass } from "passkit-generator";
+import { walletFromCard } from "@/features/wallet/card";
+import { makeAppleWalletPass } from "@/features/wallet/providers/apple";
 import { appleCardConfig } from "./config";
-import { cardHref, type PickyaCard } from "./model";
+import type { PickyaCard } from "./model";
 import { appleRegistration } from "./service";
 
 type AppleConfig = NonNullable<ReturnType<typeof appleCardConfig>>;
@@ -20,47 +19,11 @@ export function matchesAppleCardToken(id: string, header: string | null, config:
   return supplied ? timingSafeEqual(Buffer.from(supplied), Buffer.from(appleCardToken(id, config))) : false;
 }
 
-async function passImages() {
-  const dir = join(process.cwd(), "public", "wallet", "apple");
-  const [icon, icon2, icon3, logo, logo2] = await Promise.all([
-    readFile(join(dir, "icon.png")),
-    readFile(join(dir, "icon@2x.png")),
-    readFile(join(dir, "icon@3x.png")),
-    readFile(join(dir, "logo.png")),
-    readFile(join(dir, "logo@2x.png")),
-  ]);
-  return { "icon.png": icon, "icon@2x.png": icon2, "icon@3x.png": icon3, "logo.png": logo, "logo@2x.png": logo2 };
-}
-
-export async function makeAppleCard(card: PickyaCard, config: AppleConfig) {
-  const url = new URL(cardHref(card.id), config.origin).href;
-  const rgb = [1, 3, 5].map((offset) => Number.parseInt(card.color.slice(offset, offset + 2), 16)).join(", ");
-  const pass = new PKPass(await passImages(), {
-    wwdr: config.wwdr, signerCert: config.cert, signerKey: config.key, signerKeyPassphrase: config.passphrase,
-  }, {
-    formatVersion: 1,
-    description: card.active ? `Tarjeta de ${card.displayName}` : "Tarjeta desactivada",
-    organizationName: card.organization,
-    serialNumber: card.id,
-    teamIdentifier: config.team,
-    passTypeIdentifier: config.passType,
+export function makeAppleCard(card: PickyaCard, config: AppleConfig) {
+  return makeAppleWalletPass(walletFromCard(card), config, {
     authenticationToken: appleCardToken(card.id, config),
-    webServiceURL: `${config.origin}/api/card/apple`,
-    backgroundColor: `rgb(${rgb})`,
-    foregroundColor: "rgb(255, 247, 232)",
-    labelColor: "rgb(253, 227, 173)",
-    logoText: card.organization,
-    voided: !card.active,
+    webServiceURL: config.origin + "/api/card/apple",
   });
-  pass.type = "generic";
-  pass.primaryFields.push({ key: "name", label: "PICKYA CARD", value: card.active ? card.displayName : "Tarjeta desactivada" });
-  if (card.active) {
-    if (card.headline) pass.secondaryFields.push({ key: "headline", label: "Actividad", value: card.headline });
-    if (card.phone) pass.backFields.push({ key: "phone", label: "Teléfono", value: card.phone });
-    pass.backFields.push({ key: "website", label: "Ver tarjeta y contacto", value: url });
-    pass.setBarcodes({ format: "PKBarcodeFormatQR", message: url, messageEncoding: "utf-8" });
-  }
-  return pass.getAsBuffer();
 }
 
 export function appleCardResponse(pass: Buffer) {

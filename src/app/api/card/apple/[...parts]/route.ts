@@ -11,20 +11,20 @@ const status = (code: number) => new Response(null, { status: code, headers });
 
 type RouteContext = { params: Promise<{ parts: string[] }> };
 
-async function handle(request: Request, { params }: RouteContext) {
+async function handle(request: Request, context: RouteContext) {
+  const params = await context.params;
   const config = cardAvailability().apple ? appleCardConfig() : null;
   if (!config) return status(404);
-  const { parts } = await params;
-  const [version, section, deviceOrType, actionOrId, passType, serial] = parts;
+  const [version, section, deviceOrType, actionOrId, passType, serial] = params.parts;
   if (version !== "v1") return status(404);
 
   try {
-    if (request.method === "POST" && section === "log" && parts.length === 2) {
+    if (request.method === "POST" && section === "log" && params.parts.length === 2) {
       // Apple's diagnostic messages can contain device identifiers. Discard them.
       return status(200);
     }
 
-    if (request.method === "GET" && section === "passes" && parts.length === 4) {
+    if (request.method === "GET" && section === "passes" && params.parts.length === 4) {
       if (deviceOrType !== config.passType || !CARD_ID.test(actionOrId)) return status(404);
       if (!matchesAppleCardToken(actionOrId, request.headers.get("authorization"), config)) return status(401);
       const card = await readCard(actionOrId);
@@ -34,13 +34,13 @@ async function handle(request: Request, { params }: RouteContext) {
     if (section !== "devices" || !devicePattern.test(deviceOrType) ||
         actionOrId !== "registrations" || passType !== config.passType) return status(404);
 
-    if (request.method === "GET" && parts.length === 5) {
+    if (request.method === "GET" && params.parts.length === 5) {
       const since = new URL(request.url).searchParams.get("passesUpdatedSince");
       if (since !== null && !CARD_REVISION.test(since)) return status(400);
       const updates = await appleCardUpdates(deviceOrType, since);
       return updates ? Response.json(updates, { headers }) : status(204);
     }
-    if (parts.length !== 6 || !CARD_ID.test(serial)) return status(404);
+    if (params.parts.length !== 6 || !CARD_ID.test(serial)) return status(404);
     if (!matchesAppleCardToken(serial, request.headers.get("authorization"), config)) return status(401);
 
     if (request.method === "DELETE") {

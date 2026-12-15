@@ -41,6 +41,7 @@ export function AdminListToolbar({
     const timeout = window.setTimeout(() => {
       const params = new URLSearchParams(searchParams.toString());
       const normalizedQuery = query.trim();
+      if (normalizedQuery === (params.get("q") ?? "")) return;
       if (normalizedQuery) params.set("q", normalizedQuery);
       else params.delete("q");
       params.delete("pagina");

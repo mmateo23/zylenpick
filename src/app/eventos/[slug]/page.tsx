@@ -7,7 +7,8 @@ import { ArrowLeft, ArrowUpRight, CalendarDays, ExternalLink, MapPin, Ticket, Us
 import styles from "@/components/events/events.module.css";
 import { SiteHeader } from "@/components/layout/site-header";
 import { ZylenPickFooter } from "@/components/layout/zylenpick-footer";
-import { formatEventDateRange, getEventBySlug, getEventTemporalState, publicEvents } from "@/features/events/events";
+import { formatEventDateRange, getEventTemporalState, publicEvents } from "@/features/events/events";
+import { getPublishedEventBySlug } from "@/features/events/agenda-public";
 import { getBaseMetadata, getSiteUrl } from "@/lib/seo";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -18,7 +19,7 @@ export function generateStaticParams() {
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const params = await props.params;
-  const event = getEventBySlug(params.slug);
+  const event = await getPublishedEventBySlug(params.slug);
   if (!event) return { title: "Evento no encontrado | Pickyalo" };
   return getBaseMetadata({
     title: event.title,
@@ -30,7 +31,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
 export default async function EventDetailPage(props: Props) {
   const params = await props.params;
-  const event = getEventBySlug(params.slug);
+  const event = await getPublishedEventBySlug(params.slug);
   if (!event) notFound();
   const temporalState = getEventTemporalState(event);
   const siteUrl = getSiteUrl();
@@ -55,11 +56,15 @@ export default async function EventDetailPage(props: Props) {
         addressCountry: "ES",
       },
     },
-    organizer: { "@type": "Organization", name: event.organizer, url: event.websiteUrl },
+    organizer: event.organizer ? { "@type": "Organization", name: event.organizer, url: event.websiteUrl } : undefined,
     image: event.imageUrl ? new URL(event.imageUrl, siteUrl).toString() : undefined,
     url: new URL(`/eventos/${event.slug}`, siteUrl).toString(),
     sameAs: event.websiteUrl,
   };
+  const hours = event.startsAt
+    ? [event.startsAt, event.endsAt].filter(Boolean).join("–")
+    : event.endsAt ? `hasta las ${event.endsAt}` : "";
+  const sources = event.sources ?? [{ url: event.sourceUrl, publisher: event.sourceLabel, accessed: event.verifiedOn }];
 
   return (
     <div className={`public-light-theme pickyalo-public-canvas ${styles.page}`}>
@@ -93,7 +98,7 @@ export default async function EventDetailPage(props: Props) {
               <div className={styles.tags}>{event.tags.map((tag) => <span className={styles.tag} key={tag}>{tag}</span>)}</div>
             </section>
 
-            <section className={styles.panel} aria-labelledby="event-programme">
+            {event.schedule.length > 0 && <section className={styles.panel} aria-labelledby="event-programme">
               <p className={styles.eyebrow}>Programa esencial</p>
               <h2 id="event-programme">Así será la jornada.</h2>
               <div className={styles.schedule}>
@@ -102,28 +107,31 @@ export default async function EventDetailPage(props: Props) {
                   <div><h3>{item.title}</h3>{item.description ? <p>{item.description}</p> : null}{item.location ? <p>{item.location}</p> : null}</div>
                 </article>)}
               </div>
-            </section>
+            </section>}
 
-            <section className={styles.panel} aria-labelledby="event-highlights">
+            {event.highlights.length > 0 && <section className={styles.panel} aria-labelledby="event-highlights">
               <p className={styles.eyebrow}>En esta edición</p>
               <h2 id="event-highlights">Lo más destacado.</h2>
               <ul className={styles.highlights}>{event.highlights.map((highlight) => <li key={highlight}>{highlight}</li>)}</ul>
-            </section>
+            </section>}
           </div>
 
           <aside className={`${styles.panel} ${styles.side}`} aria-label="Información práctica">
             <p className={styles.eyebrow}>Antes de ir</p>
             <div className={styles.facts}>
-              <div className={styles.fact}><CalendarDays size={21} /><div><strong>Cuándo</strong><span>{formatEventDateRange(event)}</span></div></div>
+              <div className={styles.fact}><CalendarDays size={21} /><div><strong>Cuándo</strong><span>{formatEventDateRange(event)}{hours ? ` · ${hours}` : ""}</span></div></div>
               <div className={styles.fact}><MapPin size={21} /><div><strong>Dónde</strong><span>{event.locationLabel}{event.venueNote ? ` · ${event.venueNote}` : ""}</span></div></div>
-              <div className={styles.fact}><Ticket size={21} /><div><strong>Acceso</strong><span>{event.accessLabel}{event.accessNote ? ` · ${event.accessNote}` : ""}</span></div></div>
-              <div className={styles.fact}><Users size={21} /><div><strong>Organiza</strong><span>{event.organizer}</span></div></div>
+              {event.accessLabel && <div className={styles.fact}><Ticket size={21} /><div><strong>Acceso</strong><span>{event.accessLabel}{event.accessNote ? ` · ${event.accessNote}` : ""}</span></div></div>}
+              {event.organizer && <div className={styles.fact}><Users size={21} /><div><strong>Organiza</strong><span>{event.organizer}</span></div></div>}
             </div>
             <div className={styles.actions}>
-              <a href={event.websiteUrl} target="_blank" rel="noreferrer" className={styles.primary}>Web oficial <ArrowUpRight size={17} /></a>
-              <a href={event.sourceUrl} target="_blank" rel="noreferrer" className={styles.secondary}>Ver información confirmada <ExternalLink size={16} /></a>
+              {event.websiteUrl && <a href={event.websiteUrl} target="_blank" rel="noreferrer" className={styles.primary}>Web oficial <ArrowUpRight size={17} /></a>}
+              <a href={event.sourceUrl} target="_blank" rel="noreferrer" className={event.websiteUrl ? styles.secondary : styles.primary}>Consultar la fuente <ExternalLink size={16} /></a>
             </div>
-            <p className={styles.source}>Fuente: <a href={event.sourceUrl} target="_blank" rel="noreferrer">{event.sourceLabel}</a>. Revisado el {new Intl.DateTimeFormat("es-ES", { dateStyle: "long" }).format(new Date(`${event.verifiedOn}T12:00:00+02:00`))}. Los detalles no publicados se consultan en la fuente oficial.</p>
+            <p className={styles.source}>
+              {sources.map((source, i) => <span key={i}>{i > 0 ? " · " : ""}<a href={source.url} target="_blank" rel="noreferrer">{source.publisher}</a></span>)}
+              {" · Revisado el "}{new Intl.DateTimeFormat("es-ES", { dateStyle: "long", timeZone: "Europe/Madrid" }).format(new Date(`${event.verifiedOn}T12:00:00Z`))}.
+            </p>
           </aside>
         </div>
       </main>

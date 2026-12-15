@@ -6,10 +6,13 @@ import { useState, type FormEvent } from "react";
 import { Badge, Button } from "@/components/design-system";
 import { retryVenueCardWallets, saveVenueCard } from "@/features/card/actions";
 import { cardColors, cardHref, type CardPanelData, type CardSettings } from "@/features/card/model";
-import { CardVisual } from "./card-visual";
+import { SharedCard } from "./shared-card";
+import type { CardCatalogue } from "@/features/venues/services/commerce-display";
+import { getCardDestination } from "@/features/card/model";
 import styles from "./card.module.css";
 
-export function CardManager({ venueId, panel, defaultDestination, availability }: {
+export function CardManager({ venueId, panel, defaultDestination, availability, catalog }: {
+  catalog?: CardCatalogue;
   venueId: string;
   panel: CardPanelData;
   defaultDestination: string;
@@ -44,7 +47,7 @@ export function CardManager({ venueId, panel, defaultDestination, availability }
       setSaved(result.card);
       setForm(result.card);
       setWalletPending(result.pending);
-      setFeedback({ error: false, message: result.card.active ? "Tarjeta compartible guardada." : "Borrador guardado." });
+      setFeedback({ error: false, message: result.card.active ? catalog ? "Tarjeta compartible guardada." : "Guardada. Comprueba la publicación del local." : "Borrador guardado." });
     } catch {
       setFeedback({ error: true, message: "Comprueba la conexión y recarga para confirmar el estado." });
     } finally {
@@ -71,17 +74,20 @@ export function CardManager({ venueId, panel, defaultDestination, availability }
     }
   }
 
+  const preview = { ...form, id: "", revision: "0", updatedAt: "", organization: panel.organization,
+    destination: getCardDestination(form.destination) || getCardDestination(defaultDestination) || "https://www.pickyalo.com" };
   return (
     <div className={styles.editor}>
       <section className={styles.preview} aria-labelledby="card-preview-title">
         <div className={styles.headingRow}>
-            <h2 id="card-preview-title">Identidad de la tarjeta</h2>
-          <Badge size="sm" tone={saved?.active ? "success" : "neutral"}>
-            {saved?.active ? "Compartible" : "Borrador"}
+            <h2 id="card-preview-title">Vista previa</h2>
+          <Badge size="sm" tone={saved?.active && catalog ? "success" : "neutral"}>
+            {saved?.active ? catalog ? "Publicada" : "Sin visibilidad" : "Borrador"}
           </Badge>
         </div>
-        <CardVisual organization={panel.organization} card={form} />
-        {saved?.active && (
+        <div ref={el => { if (el) el.inert = true; }}><SharedCard preview card={preview} catalog={catalog ?? null}/></div>
+        {!catalog && <p role="status">{catalog === null ? "El local debe estar publicado para mostrar la tarjeta." : "No se pudo confirmar la visibilidad de la ficha."}</p>}
+        {saved?.active && catalog && (
           <Link className={styles.secondary} href={cardHref(saved.id)}>
             Abrir tarjeta compartible <ArrowUpRight size={17} aria-hidden="true" />
           </Link>
@@ -120,7 +126,7 @@ export function CardManager({ venueId, panel, defaultDestination, availability }
           </fieldset>
           <label className={styles.publish}>
             <input type="checkbox" checked={form.active} onChange={(event) => change("active", event.target.checked)} />
-            Activar enlace compartible
+            Publicar tarjeta al guardar
           </label>
         </fieldset>
         <div className={styles.formFooter}>
@@ -135,7 +141,7 @@ export function CardManager({ venueId, panel, defaultDestination, availability }
         </div>
       </form>
 
-      <section className={styles.wallet} aria-labelledby="card-wallet-title">
+      {(availability.apple || availability.google) && <section className={styles.wallet} aria-labelledby="card-wallet-title">
         <h2 id="card-wallet-title">Wallet</h2>
         <dl className={styles.walletState}>
           <div>
@@ -158,7 +164,7 @@ export function CardManager({ venueId, panel, defaultDestination, availability }
             Sincronizar Wallet
           </Button>
         )}
-      </section>
+      </section>}
     </div>
   );
 }

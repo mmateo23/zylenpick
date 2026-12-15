@@ -9,13 +9,14 @@ import { getPublishedMapPlaces } from "@/features/map-places/services/map-places
 import { getPublishedMapPlaceCategories } from "@/features/map-places/services/map-place-categories-service";
 import urban from "@/components/venues-map/urban-guide.module.css";
 import { readUrbanDirection } from "@/components/venues-map/urban-directions";
+import { pilotCity } from "@/features/cities/identity";
 import { getBaseMetadata } from "@/lib/seo";
 
 export const revalidate = 900;
 
 export const metadata: Metadata = getBaseMetadata({
-  title: "Mapa de Talavera: monumentos y servicios útiles",
-  description: "Explora monumentos, parques y lugares de interés en el mapa de Talavera de Pickyalo.",
+  title: `Mapa de ${pilotCity.name} | Monumentos y servicios útiles`,
+  description: `Explora monumentos, parques y lugares de interés de ${pilotCity.name} con Pickyalo.`,
   path: "/mapa",
 });
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, Camera, Inbox, LayoutDashboard, Settings2, Images, Compass, MapPin, PanelsTopLeft } from "lucide-react";
+import { Building2, CalendarDays, Camera, Inbox, LayoutDashboard, Settings2, Images, Compass, MapPin, PanelsTopLeft } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -10,6 +10,7 @@ const navigationItems = [
   { label: "Locales", href: "/panel/locales", icon: Building2, matches: [] },
   { label: "Lugares", href: "/panel/lugares", icon: MapPin, matches: [] },
   { label: "Explora", href: "/panel/explora", icon: Compass, matches: [] },
+  { label: "Agenda", href: "/panel/agenda", icon: CalendarDays, matches: [] },
   { label: "Imágenes", href: "/panel/imagenes", icon: Images, matches: [] },
   { label: "Contenido", href: "/panel/contenido", icon: PanelsTopLeft, matches: ["/panel/campana-home", "/panel/destacados", "/panel/chips", "/panel/funnel", "/panel/tracking"] },
   { label: "Solicitudes", href: "/panel/solicitudes", icon: Inbox, matches: [] },

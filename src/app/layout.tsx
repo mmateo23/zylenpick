@@ -1,9 +1,11 @@
-﻿import type { Metadata, Viewport } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 
 import { AnalyticsAttribution } from "@/components/analytics/analytics-attribution";
 import { PostHogProvider } from "@/components/analytics/posthog-provider";
 import { PostHogPageView } from "@/components/analytics/posthog-page-view";
+import { Suspense } from "react";
+import { GoogleAnalyticsConsent } from "@/components/analytics/google-analytics-consent";
 import { CookieConsentBanner } from "@/components/cookies/cookie-consent-banner";
 import { InstallPrompt } from "@/components/pwa/install-prompt";
 import { PickyaloStructuredData } from "@/components/seo/pickyalo-structured-data";
@@ -40,11 +42,11 @@ export const metadata: Metadata = {
   applicationName: "Pickyalo",
   manifest: "/manifest.webmanifest",
   title: {
-    default: "Pickyalo | Talavera, con otros ojos.",
+    default: "Pickyalo | Talavera de la Reina, con otros ojos.",
     template: "%s | Pickyalo",
   },
   description:
-    "Comercio cercano, productos y lugares por descubrir. Vive Talavera con una selección visual de Pickyalo.",
+    "Comercio cercano, productos y lugares por descubrir. Vive Talavera de la Reina con una selección visual de Pickyalo.",
   authors: [{ name: "Pickyalo", url: "/" }],
   creator: "Pickyalo",
   publisher: "Pickyalo",
@@ -69,7 +71,7 @@ export const metadata: Metadata = {
     telephone: false,
   },
   openGraph: {
-    title: "Pickyalo | Talavera, con otros ojos.",
+    title: "Pickyalo | Talavera de la Reina, con otros ojos.",
     description:
       "Descubre productos y platos de locales cercanos, elige visualmente y recógelos sin complicaciones.",
     url: "/",
@@ -87,7 +89,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Pickyalo | Talavera, con otros ojos.",
+    title: "Pickyalo | Talavera de la Reina, con otros ojos.",
     description:
       "Descubre productos y platos de locales cercanos, elige visualmente y recógelos sin complicaciones.",
     images: ["/opengraph-image"],
@@ -116,6 +118,7 @@ export default function RootLayout({
   return (
     <html
       lang="es"
+      data-scroll-behavior="smooth"
       className={cn("font-sans", geistSans.variable, clashGroteskBold.variable)}
       suppressHydrationWarning
     >
@@ -128,11 +131,12 @@ export default function RootLayout({
           <PostHogProvider>
             <AnalyticsAttribution />
             <PostHogPageView />
+            <Suspense fallback={null}><GoogleAnalyticsConsent /></Suspense>
             <TooltipProvider>
+              <CookieConsentBanner />
               {children}
               <InstallPrompt />
               <PickyaloToaster />
-              <CookieConsentBanner />
             </TooltipProvider>
           </PostHogProvider>
         </ThemeProvider>

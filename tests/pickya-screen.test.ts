@@ -1,7 +1,10 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/features/auth/services/auth-service", () => ({ getCurrentUser: vi.fn() }));
+vi.mock("server-only", () => ({}));
+vi.mock("@/features/auth/services/auth-service", () => ({
+  getCurrentProfile: vi.fn(), getOwnedVenuesForCurrentUser: vi.fn()
+}));
 vi.mock("@/features/screen/service", () => ({
   newScreenCode: vi.fn(() => ({ code: "ABCD2345WXYZ", hash: "synthetic-hash" })),
   screenCommand: vi.fn(),
@@ -11,12 +14,13 @@ vi.mock("@/features/screen/service", () => ({
 
 import { GET, POST } from "@/app/api/screen/device/route";
 import { updateScreen } from "@/features/screen/actions";
-import { getCurrentUser } from "@/features/auth/services/auth-service";
+import { getCurrentProfile, getOwnedVenuesForCurrentUser } from "@/features/auth/services/auth-service";
 import { getScreenManifest, redeemScreenCode, screenCommand } from "@/features/screen/service";
 import {
   encodeScreenCode, normalizeScreenCode, parseScreenSettings, visibleScreenSlides, screenLayout,
   type ScreenManifest,
 } from "@/features/screen/model";
+import { defaultAppearance, parseScreenAppearance, screenPairingUrl } from "@/features/screen/appearance";
 import { canTrackAnalytics } from "@/lib/analytics/analytics-privacy";
 import { publicLabel } from "@/features/pricing/public-label";
 
@@ -31,6 +35,17 @@ const manifest: ScreenManifest = {
 const settings = { playlist: [{ sourceId: "photo:cover", seconds: 5 }], startsAt: null, endsAt: null, revision: 1 };
 
 describe("Commercial displays", () => {
+  it("validates the preview preferences before restoring them", () => {
+    expect(parseScreenAppearance(defaultAppearance)).toEqual(defaultAppearance);
+    expect(parseScreenAppearance({...defaultAppearance, orientation: "portrait", waitingStyle: "gastronomic"}))
+      .toMatchObject({orientation:"portrait", waitingStyle:"gastronomic"});
+    expect(parseScreenAppearance({...defaultAppearance, waitingStyle:"custom"})).toBeNull();
+  });
+  it("preserves the address and port used by the television", () => {
+    expect(screenPairingUrl("http://192.168.1.24:3000")).toBe("http://192.168.1.24:3000/screen");
+    expect(screenPairingUrl("https://pickyalo.test/anything")).toBe("https://pickyalo.test/screen");
+    expect(screenPairingUrl("file:///screen")).toBeNull();
+  });
   it("only groups products in the visible playlist, with the current one first", () => {
     const photo = manifest.slides[0];
     const promo = { ...photo, id: "promotion:1", kind: "promotion" as const };
@@ -57,7 +72,7 @@ describe("Commercial displays", () => {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(getCurrentUser).mockResolvedValue(null);
+  vi.mocked(getCurrentProfile).mockResolvedValue(null);
 });
 
 describe("Screen settings and playback", () => {
@@ -90,7 +105,11 @@ describe("Screen management and browser session", () => {
   it("passes the verified actor to the datastore and preserves a revision conflict", async () => {
     expect(await updateScreen(venue, "save", settings)).toMatchObject({ ok: false });
     expect(screenCommand).not.toHaveBeenCalled();
-    vi.mocked(getCurrentUser).mockResolvedValue({ id: actor } as Awaited<ReturnType<typeof getCurrentUser>>);
+    vi.mocked(getCurrentProfile).mockResolvedValue({ id: actor, email: "fixture@example.test", fullName: null, role: "merchant" });
+    vi.mocked(getOwnedVenuesForCurrentUser).mockResolvedValue([{id:venue,name:"Local",slug:"local",membershipRole:"editor"}]);
+    expect(await updateScreen(venue, "pair")).toMatchObject({ ok: false });
+    expect(screenCommand).not.toHaveBeenCalled();
+    vi.mocked(getOwnedVenuesForCurrentUser).mockResolvedValue([{id:venue,name:"Local",slug:"local",membershipRole:"owner"}]);
     vi.mocked(screenCommand).mockResolvedValue({ error: "conflict" });
     expect(await updateScreen(venue, "save", settings)).toMatchObject({ ok: false, message: expect.stringContaining("otra sesión") });
     expect(screenCommand).toHaveBeenCalledWith(actor, venue, "save", settings);

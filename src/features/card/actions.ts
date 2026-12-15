@@ -1,6 +1,6 @@
 "use server";
 
-import { getCurrentUser } from "@/features/auth/services/auth-service";
+import { businessAccess } from "@/features/venues/services/business";
 import { appleCardConfig, cardAvailability, googleCardConfig } from "./config";
 import { notifyAppleCard } from "./apple-wallet";
 import { syncGoogleCard } from "./google-wallet";
@@ -33,9 +33,9 @@ export async function saveVenueCard(venueId: string, revision: string, input: un
   if (!settings) return { ok: false, message: "Revisa el nombre, el teléfono y el enlace HTTPS de la tarjeta." };
 
   try {
-    const user = await getCurrentUser();
-    if (!user) return { ok: false, message: "Vuelve a iniciar sesión para editar la tarjeta." };
-    const raw = await cardCommand(user.id, venueId, "save", { ...settings, revision });
+    const access = await businessAccess(venueId);
+    if (access.state !== "ready") return { ok: false, message: "Vuelve a iniciar sesión para editar la tarjeta." };
+    const raw = await cardCommand(access.actor, venueId, "save", { ...settings, revision });
     const result = raw as { card?: PickyaCard; error?: string } | null;
     if (result?.error === "conflict") return { ok: false, message: "La tarjeta cambió en otra sesión. Recarga antes de guardar." };
     if (!result?.card) return { ok: false, message: "No se ha podido guardar esta tarjeta." };
@@ -48,8 +48,8 @@ export async function saveVenueCard(venueId: string, revision: string, input: un
 export async function retryVenueCardWallets(venueId: string): Promise<UpdateResult> {
   if (typeof venueId !== "string" || !CARD_ID.test(venueId)) return { ok: false, message: "El comercio no es válido." };
   try {
-    const user = await getCurrentUser();
-    const panel = user ? await getCardPanel(user.id, venueId) : null;
+    const access = await businessAccess(venueId);
+    const panel = access.state === "ready" ? await getCardPanel(access.actor, venueId) : null;
     if (!panel?.card) return { ok: false, message: "Guarda la tarjeta antes de sincronizarla." };
     return { ok: true, card: panel.card, pending: await refreshWallets(panel.card) };
   } catch {

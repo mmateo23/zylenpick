@@ -1,3 +1,4 @@
+import { favoriteOrder } from "@/features/venues/commercial";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -39,10 +40,7 @@ type VenueQrExperienceProps = {
 };
 
 function getSpecialPriority(item: VenueMenuItem) {
-  if (item.isFeatured) return 0;
-  if (item.isPickupMonthHighlight) return 1;
-  if (item.isHomeFeatured) return 2;
-  return 3;
+  return favoriteOrder(item.isFeatured, item.isPickupMonthHighlight, item.isHomeFeatured);
 }
 
 function getSpecialLabel(item: VenueMenuItem) {

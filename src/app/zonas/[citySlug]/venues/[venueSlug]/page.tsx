@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import { ArrowLeft, ArrowRight, Clock3, MapPin, Phone, Store, Utensils } from "lucide-react";
-import Image from "next/image";
+import { ArrowLeft, ArrowRight, Clock3, MapPin } from "lucide-react";
+import { MarketCover } from "@/components/venues/market-cover";
+import { MerchantMark } from "@/components/design-system/merchant-media";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -85,6 +86,14 @@ export default async function VenuePage(props: VenuePageProps) {
   const visualItems = writtenOnly ? [] : venue.menuItems.filter(item => item.imageUrl);
   const writtenItems = writtenOnly ? venue.menuItems : venue.menuItems.filter(item => !item.imageUrl);
 
+  const categories = new Map<string, typeof visualItems>();
+  for (const item of visualItems) {
+    const category = item.categoryName?.trim() || "Otros productos";
+    const group = categories.get(category) ?? [];
+    group.push(item);
+    categories.set(category, group);
+  }
+
   const cartVenue = {
     id: venue.id,
     slug: venue.slug,
@@ -131,48 +140,35 @@ export default async function VenuePage(props: VenuePageProps) {
 
       <main className={styles.shell}>
         <Link href={`/zonas/${venue.city.slug}`} className={styles.back}>
-          <ArrowLeft size={16} aria-hidden="true" /> Locales de {venue.city.name}
+          <ArrowLeft size={16} aria-hidden="true" /> {venue.city.name}
         </Link>
 
-        <section className={styles.hero} aria-labelledby="venue-name">
-          <div className={styles.cover}>
-            {venue.coverUrl || venue.menuItems[0]?.imageUrl ? <Image
-              src={venue.coverUrl ?? venue.menuItems[0].imageUrl!}
-              alt={venue.coverUrl ? venue.name : venue.menuItems[0].name}
-              fill priority sizes="(max-width: 760px) 100vw, 590px"
-            /> : <div className={styles.coverFallback}><Store size={64} aria-hidden="true" /></div>}
+        <MarketCover title={venue.name} context={venue.city.name}
+          photo={venue.coverUrl ?? visualItems[0]?.imageUrl}
+          imageAlt={venue.coverUrl ? `Vista de ${venue.name}` : visualItems[0]?.name ?? ""}
+          mark={<MerchantMark name={venue.name} logo={venue.logoUrl}/>}>
+          <div className={styles.profileMeta}>
+            <VenueOpeningStatusBadge openingHours={venue.openingHours} initialStatus={openingStatus} />
+            <VerifiedVenueBadge isVerified={venue.isVerified} subscriptionActive={venue.subscriptionActive} withLabel />
+            {venue.pickupEtaMin ? <span><Clock3 size={15} aria-hidden="true"/> Recogida en unos {venue.pickupEtaMin} min</span> : null}
           </div>
-          <div className={styles.identity}>
-            <div className={styles.identityTop}>
-              {venue.logoUrl ? <Image src={venue.logoUrl} alt={`Logo de ${venue.name}`} width={60} height={60} className={styles.logo} /> : null}
-              <VenueOpeningStatusBadge openingHours={venue.openingHours} initialStatus={openingStatus} />
-            </div>
-            <p className={styles.eyebrow}>{venue.city.name}</p>
-            <h1 id="venue-name">{venue.name}</h1>
-            <div className={styles.meta}>
-              <span><Utensils size={15} aria-hidden="true" /> Para recoger</span>
-              {venue.pickupEtaMin ? <span><Clock3 size={15} aria-hidden="true" /> Unos {venue.pickupEtaMin} min</span> : null}
-            </div>
-            <div className="mt-4">
-              <VerifiedVenueBadge isVerified={venue.isVerified} subscriptionActive={venue.subscriptionActive} withLabel />
-            </div>
-            <div className={styles.actions}>
-              <a href="#seleccion" className={styles.primary}>Ver platos <ArrowRight size={17} aria-hidden="true" /></a>
-              {venue.phone ? <a href={`tel:${venue.phone}`} className={styles.secondary}><Phone size={16} aria-hidden="true" /> Llamar</a> : null}
-            </div>
-            <a href="#informacion" className={styles.textLink}><MapPin size={15} aria-hidden="true" /> Cómo llegar y horarios</a>
+          <div className={styles.profileActions}>
+            {venue.menuItems.length > 0 && <a href="#seleccion" className={styles.coverPrimary}>Ver carta <ArrowRight size={17} aria-hidden="true"/></a>}
+            <a href="#informacion" className={styles.coverSecondary}><MapPin size={16} aria-hidden="true"/> Horarios y contacto</a>
           </div>
-        </section>
+        </MarketCover>
 
-        <div className={styles.layout}>
+        <div className={styles.layout} data-has-menu={venue.menuItems.length > 0}>
           <section id="seleccion" className={styles.menu} aria-labelledby="venue-selection-title">
-            <h2 id="venue-selection-title" className="sr-only">Platos y productos de {venue.name}</h2>
-            {visualItems.length ? <div className={styles.dishGrid}>
-              {visualItems.map(item => <MenuItemGalleryCard
+            <div className={styles.sectionHeading}><h2 id="venue-selection-title">La carta</h2></div>
+            {Array.from(categories, ([category, items]) => <section key={category} className={styles.category}>
+              {categories.size > 1 && <h3 className={styles.categoryHeading}>{category}</h3>}
+              <div className={styles.dishGrid}>
+              {items.map(item => <MenuItemGalleryCard
                 key={item.id} item={item} venue={cartVenue} anchorId={`plato-${item.id}`}
                 variant="venueCompact" labels={{ viewDetail: "Detalles y alérgenos", addForPickup: "Añadir" }}
               />)}
-            </div> : null}
+              </div></section>)}
             {writtenItems.length ? <div className="mt-7"><VenueWrittenMenu items={writtenItems} pricesVisible={venue.pricesVisible} /></div> : null}
             {!venue.menuItems.length ? <p className={styles.empty}>Conoce el local, consulta sus horarios o contacta para descubrir qué ofrece.</p> : null}
           </section>
@@ -186,8 +182,7 @@ export default async function VenuePage(props: VenuePageProps) {
             />
             <VenueOpeningHours openingHours={venue.openingHours} openingStatus={openingStatus} />
             {venue.description ? <section className={styles.about}>
-              <p className={styles.eyebrow}>Detrás del mostrador</p>
-              <h2>Conoce {venue.name}</h2>
+              <h2>Sobre el local</h2>
               <p>{venue.description}</p>
             </section> : null}
           </aside>

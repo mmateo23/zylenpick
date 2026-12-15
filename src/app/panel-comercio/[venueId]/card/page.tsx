@@ -1,42 +1,41 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { AccessState, BusinessBar, BusinessNav } from "@/components/business/business-shell";
+import { businessAccess } from "@/features/venues/services/business";
 import { CardManager } from "@/components/card/card-manager";
 import styles from "@/components/card/card.module.css";
-import { getOwnedVenuesForCurrentUser, requireMerchant } from "@/features/auth/services/auth-service";
-import { cardAvailability, cardOrigin } from "@/features/card/config";
-import { CARD_ID, getCardDestination } from "@/features/card/model";
-import { getCardPanel } from "@/features/card/service";
+import { CardSetupRequired, getCardPanel } from "@/features/card/service";
 import { getNoIndexMetadata, getSiteUrl } from "@/lib/seo";
+import { businessCatalogue } from "@/features/venues/services/commerce-display";
+import { cardAvailability, cardOrigin } from "@/features/card/config";
+import { getCardDestination } from "@/features/card/model";
 
 export const dynamic = "force-dynamic";
-export const metadata = getNoIndexMetadata({
-  title: "Gestionar Pickya Card",
-  description: "Personaliza y comparte tu tarjeta profesional.",
-});
+export const metadata = getNoIndexMetadata({ title: "Gestionar Pickya Card", description: "Gestión del establecimiento." });
 
 export default async function MerchantCardPage(props: { params: Promise<{ venueId: string }> }) {
   const params = await props.params;
-  if (!CARD_ID.test(params.venueId)) notFound();
-  const merchant = await requireMerchant();
-  const venues = await getOwnedVenuesForCurrentUser();
-  const venue = venues.find((item) => item.id === params.venueId && item.membershipRole !== "editor");
-  if (!venue) notFound();
-  const panel = await getCardPanel(merchant.id, venue.id).catch(() => undefined);
-  if (panel === null) notFound();
+  const access = await businessAccess(params.venueId);
+  if (access.state !== "ready") return <AccessState access={access}/>;
+  const { venue, actor } = access;
+  const [panel, catalog] = await Promise.all([
+    getCardPanel(actor, venue.id).catch((error: unknown) => error instanceof CardSetupRequired ? "setup" as const : undefined),
+    businessCatalogue(venue.id, 6).catch(() => undefined),
+  ]);
+  if (panel === "setup") return <main className={styles.manager}><BusinessBar access={access}/><h1 className={styles.title}>Pickya Card</h1><p role="status">Configuración pendiente. El editor todavía no está habilitado.</p></main>;
   const site = cardOrigin() ?? getCardDestination(getSiteUrl()) ?? "https://www.pickyalo.com";
   const destination = panel?.website && getCardDestination(panel.website) ||
     (panel?.citySlug ? new URL(`/zonas/${panel.citySlug}/venues/${panel.venueSlug}`, site).href : "");
+  if (panel === null) return <AccessState access={{state:"denied"}}/>;
 
-  return (
-    <main className={styles.manager}>
-      <header className={styles.header}>
-        <Link href="/panel-comercio">← Mis comercios</Link>
-        <h1>Pickya Card</h1>
-        <p>{venue.name}</p>
-      </header>
-      {panel ? <CardManager venueId={venue.id} panel={panel} defaultDestination={destination}
-        availability={cardAvailability()} />
-        : <p role="status">El editor de Pickya Card todavía no está disponible en este entorno.</p>}
-    </main>
-  );
+  return <main className={styles.manager}>
+    <BusinessBar access={access}/>
+    <BusinessNav access={access} current="card"/>
+    <h1 className={styles.title}>Pickya Card</h1>
+    {panel?.card && <Link className={styles.secondary} href={`/panel-comercio/${venue.id}/card/wallet`}>
+      Abrir Wallet Studio
+    </Link>}
+    {panel ? <CardManager key={venue.id} venueId={venue.id} panel={panel}
+      catalog={catalog} defaultDestination={destination} availability={cardAvailability()}/>
+      : <p role="status">Pickya Card no está disponible. Comprueba la configuración del servicio o inténtalo más tarde.</p>}
+  </main>;
 }

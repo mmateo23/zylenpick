@@ -537,7 +537,7 @@ export function AdminMapPlaceForm({
         onBusyChange={setUploadingImage}
       />
 
-      <AdminFormDisclosure title="Marcador personalizado" description="Aumenta el zoom en el mapa para ver la imagen." defaultOpen={Boolean(initialValues?.markerImageUrl)}>
+      <AdminFormDisclosure title="Marcador personalizado" description="El PNG sustituye al icono del lugar y se amplía al acercar el mapa." defaultOpen={Boolean(initialValues?.markerImageUrl)}>
         <AdminExploreMediaField
           name="markerImageUrl"
           label="Imagen del marcador"

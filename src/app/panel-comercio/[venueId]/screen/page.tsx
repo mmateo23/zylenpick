@@ -1,42 +1,34 @@
-import Link from "next/link";
-import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { AccessState, BusinessBar, BusinessNav } from "@/components/business/business-shell";
+import { businessAccess } from "@/features/venues/services/business";
 import { ScreenManager } from "@/components/screen/screen-manager";
 import styles from "@/components/screen/screen.module.css";
-import { getOwnedVenuesForCurrentUser, requireMerchant } from "@/features/auth/services/auth-service";
-import { screenVenueId } from "@/features/screen/model";
+import { cardColors } from "@/features/card/model";
+import { getCardPanel } from "@/features/card/service";
 import { getScreenPanel } from "@/features/screen/service";
 import { getNoIndexMetadata } from "@/lib/seo";
+import { isSiteGateEnabled } from "@/lib/site-access";
 
 export const dynamic = "force-dynamic";
-export const metadata = getNoIndexMetadata({
-  title: "Gestionar Pickya Screen",
-  description: "Tu pantalla y su programación.",
-});
+export const metadata = getNoIndexMetadata({ title: "Gestionar Pickya Screen", description: "Gestión del establecimiento." });
 
 export default async function MerchantScreenPage(props: { params: Promise<{ venueId: string }> }) {
   const params = await props.params;
-  const merchant = await requireMerchant();
-  if (!screenVenueId.test(params.venueId)) notFound();
+  const access = await businessAccess(params.venueId);
+  if (access.state !== "ready") return <AccessState access={access}/>;
+  const { venue, actor } = access;
+  const [panel, card] = await Promise.all([
+    getScreenPanel(actor, venue.id).catch(() => undefined),
+    getCardPanel(actor, venue.id).catch(() => null),
+  ]);
+  const brandColor = cardColors.find(color => color.value === card?.card?.color)?.value;
+  if (panel === null) return <AccessState access={{state:"denied"}}/>;
 
-  const venues = await getOwnedVenuesForCurrentUser();
-  const venue = venues.find((item) => item.id === params.venueId && item.membershipRole !== "editor");
-  if (!venue) notFound();
-  const panel = await getScreenPanel(merchant.id, venue.id).catch(() => undefined);
-  if (panel === null) notFound();
-
-  return (
-    <main className={styles.manager}>
-      <header className={styles.managerHeader}>
-        <Link className={styles.backLink} href="/panel-comercio">
-          <ArrowLeft size={17} aria-hidden="true" />
-          Mis comercios
-        </Link>
-        <h1>Pickya Screen</h1>
-        <p>{venue.name}</p>
-      </header>
-      {panel ? <ScreenManager venueId={venue.id} panel={panel} />
-        : <p role="status">Pickya Screen no está disponible en este entorno. Vuelve a intentarlo más tarde.</p>}
-    </main>
-  );
+  return <main className={styles.manager}>
+    <BusinessBar access={access}/>
+    <BusinessNav access={access} current="screen"/>
+    <h1 className={styles.title}>Pickya Screen</h1>
+    {panel ? <ScreenManager key={venue.id} venueId={venue.id} panel={panel}
+      gate={isSiteGateEnabled()} brandColor={brandColor}/>
+      : <p role="status">Pickya Screen no está disponible. Comprueba la configuración del servicio o inténtalo más tarde.</p>}
+  </main>;
 }

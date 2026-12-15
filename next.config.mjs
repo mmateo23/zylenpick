@@ -1,8 +1,11 @@
+import { fileURLToPath } from "node:url";
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   // Keep development output isolated so `next build` cannot invalidate a
   // running dev server's CSS and manifests.
   distDir: process.env.NODE_ENV === "development" ? ".next-dev" : ".next",
+  outputFileTracingRoot: fileURLToPath(new URL(".", import.meta.url)),
   onDemandEntries: {
     maxInactiveAge: 60 * 60 * 1000,
     pagesBufferLength: 20,

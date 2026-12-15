@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { AdminScoutCapture } from "@/components/admin/admin-scout-capture";
 import { getAdminMapPlaceCategories } from "@/features/admin/services/map-place-categories-admin-service";
 import { getMapPlaceCities } from "@/features/admin/services/map-places-admin-service";
@@ -35,6 +36,9 @@ export default async function AdminScoutPage(props: AdminScoutPageProps) {
         <p className="mt-3 max-w-xl text-sm leading-7 text-[#381932]/62">
           Haz una foto y guarda el borrador. Puedes completar la ficha al volver.
         </p>
+        <Link href="/panel/agenda" className="mt-2 inline-flex min-h-11 items-center rounded-sm text-sm font-semibold text-[#741314] underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#741314]">
+          Importar o revisar eventos
+        </Link>
       </header>
 
       {cities.length === 0 ? (

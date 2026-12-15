@@ -5,6 +5,8 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { Json } from "@/types/database";
 import type { CardPanelData, PickyaCard } from "./model";
 
+export class CardSetupRequired extends Error {}
+
 function cardDatabase() {
   // Pass downloads must see the latest saved revision, even after a revocation.
   return createSupabaseAdminClient((input, init) => fetch(input, { ...init, cache: "no-store" }));
@@ -14,6 +16,9 @@ export async function cardCommand(actorId: string, venueId: string, operation: "
   const { data, error } = await cardDatabase().rpc("manage_venue_card", {
     p_actor_id: actorId, p_venue_id: venueId, p_operation: operation, p_payload: payload,
   });
+  if (error?.code === "PGRST202" || error?.code === "42883" || error?.code === "42P01") {
+    throw new CardSetupRequired("Configuración de Card pendiente.");
+  }
   if (error) throw new Error("Pickya Card temporalmente no disponible.");
   return data;
 }
@@ -24,8 +29,9 @@ export async function getCardPanel(actorId: string, venueId: string) {
 
 export async function readCard(id: string) {
   const { data, error } = await cardDatabase().rpc("read_venue_card", { p_card_id: id });
+  if (error?.code === "PGRST202" || error?.code === "42883" || error?.code === "42P01") return null;
   if (error) throw new Error("No se pudo leer la tarjeta.");
-  return data as PickyaCard | null;
+  return data as (PickyaCard & { venueId?: string }) | null;
 }
 
 export async function cardGoogleLease(

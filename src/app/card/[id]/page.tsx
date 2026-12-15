@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { cardCatalogue } from "@/features/venues/services/commerce-display";
+import { businessCatalogue } from "@/features/venues/services/commerce-display";
 import { SharedCard } from "@/components/card/shared-card";
 import styles from "@/components/card/card.module.css";
 import { cardAvailability } from "@/features/card/config";
@@ -17,11 +17,13 @@ export default async function SharedCardPage(
   const params = await props.params;
   if (!CARD_ID.test(params.id)) notFound();
   const card = await readCard(params.id);
-  if (!card?.active) notFound();
+  if (!card?.active || !card.venueId) notFound();
+  const catalog = await businessCatalogue(card.venueId, 6);
+  if (!catalog) notFound();
   const availability = cardAvailability();
 
   return (
-    <SharedCard card={card} catalog={await cardCatalogue(card)}>
+    <SharedCard card={card} catalog={catalog}>
       {(availability.apple || availability.google || searchParams.wallet === "unavailable") && (
         <section aria-labelledby="wallet-title">
           <h2 id="wallet-title">Wallet</h2>

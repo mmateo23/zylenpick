@@ -25,7 +25,7 @@ export async function fetchWalkingRoute(
   const params = new URLSearchParams({
     access_token: token,
     geometries: "geojson",
-    overview: "simplified",
+    overview: "full",
     steps: "false",
   });
   const response = await fetch(

@@ -11,20 +11,21 @@ import {
   formatEventDateRange,
   getEventTemporalState,
   getMadridDate,
-  getUpcomingEvents,
 } from "@/features/events/events";
+import { getPublishedUpcomingEvents } from "@/features/events/agenda-public";
+import { cityDisplayName, pilotCity } from "@/features/cities/identity";
 import { getBaseMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = getBaseMetadata({
-  title: "Eventos y planes en Talavera",
+  title: `Eventos y planes en ${pilotCity.name}`,
   description:
     "Una agenda seleccionada de acontecimientos locales para saber qué ocurre, cuándo y cómo participar.",
   path: "/eventos",
 });
 
-export default function EventsPage() {
+export default async function EventsPage() {
   const today = getMadridDate();
-  const events = getUpcomingEvents(today);
+  const events = await getPublishedUpcomingEvents(today);
 
   return (
     <div className={`public-light-theme pickyalo-public-canvas ${styles.page}`}>
@@ -52,8 +53,8 @@ export default function EventsPage() {
               ) : null}
               <div className={styles.counterInner}>
                 <small>Próxima cita</small>
-                <strong>{events[0] ? formatEventDateRange(events[0]).replace(/ de 2026$/, "") : "Muy pronto"}</strong>
-                <span>{events[0] ? `${events[0].city.name.replace(" de la Reina", "")} · ${events[0].tags[0]?.toLowerCase() ?? "agenda local"}` : "Talavera · agenda local"}</span>
+                <strong>{events[0] ? formatEventDateRange(events[0]) : "Muy pronto"}</strong>
+                <span>{events[0] ? `${cityDisplayName(events[0].city.slug, events[0].city.name)} · ${events[0].tags[0]?.toLowerCase() ?? "agenda local"}` : pilotCity.name + " · agenda local"}</span>
               </div>
             </div>
           </div>

@@ -3,6 +3,7 @@ import { appleCardResponse, makeAppleCard } from "@/features/card/apple-wallet";
 import { googleSaveUrl, syncGoogleCard } from "@/features/card/google-wallet";
 import { CARD_ID, cardHref } from "@/features/card/model";
 import { readCard } from "@/features/card/service";
+import { businessCatalogue } from "@/features/venues/services/commerce-display";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,7 +21,9 @@ export async function GET(
   }
   try {
     const card = await readCard(id);
-    if (!card?.active) return new Response(null, { status: 404, headers });
+    if (!card?.active || !card.venueId || !(await businessCatalogue(card.venueId, 1))) {
+      return new Response(null, { status: 404, headers });
+    }
     if (platform === "apple") {
       const config = appleCardConfig();
       if (config) return appleCardResponse(await makeAppleCard(card, config));

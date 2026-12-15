@@ -24,7 +24,7 @@ export function getBaseMetadata({
   return {
     title,
     description,
-    keywords: ["Pickyalo", "Talavera de la Reina", "comercio local", "productos locales", "qué hacer en Talavera", "eventos en Talavera"],
+    keywords: ["Pickyalo", "Talavera de la Reina", "comercio local", "productos locales", "qué hacer en Talavera de la Reina", "eventos en Talavera de la Reina"],
     alternates: {
       canonical: canonicalUrl,
       languages: { "es-ES": canonicalUrl },

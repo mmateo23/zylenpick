@@ -1,7 +1,7 @@
 import { revalidatePath } from "next/cache";
 
 import type { MapPlaceCategoryDefinition } from "@/features/map-places/categories";
-import { mapPlaceIconOptions } from "@/features/map-places/icons";
+import { resolveMapPlaceIconName } from "@/features/map-places/icon-name";
 import { requireAuthorizedAdminSession } from "@/features/admin/services/admin-auth";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
@@ -43,14 +43,14 @@ export async function saveMapPlaceCategoryAction(formData: FormData) {
   const originalSlug = String(formData.get("originalSlug") ?? "").trim();
   const name = String(formData.get("name") ?? "").trim();
   const slug = normalizeSlug(String(formData.get("slug") ?? name));
-  const iconName = String(formData.get("iconName") ?? "MapPin").trim();
+  const iconName = resolveMapPlaceIconName(String(formData.get("iconName") ?? "MapPin"));
   const sortOrderValue = Number(formData.get("sortOrder") ?? 100);
   const sortOrder = Number.isInteger(sortOrderValue) ? sortOrderValue : 100;
   const isActive = formData.get("isActive") === "on";
 
   if (!name || name.length > 80) throw new Error("Indica un nombre de hasta 80 caracteres.");
   if (!slug) throw new Error("Indica un slug válido.");
-  if (!mapPlaceIconOptions.includes(iconName)) throw new Error("Selecciona un icono disponible.");
+  if (!iconName) throw new Error("Introduce un nombre o enlace válido del catálogo de Lucide.");
 
   const supabase = createSupabaseAdminClient();
   const payload = {

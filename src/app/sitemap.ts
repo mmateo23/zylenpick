@@ -1,13 +1,14 @@
 import type { MetadataRoute } from "next";
 
 import { getCities } from "@/features/cities/services/cities-service";
-import { publicEvents } from "@/features/events/events";
+import { getPublishedAgenda } from "@/features/events/agenda-public";
 import { getVenuesByCitySlug } from "@/features/venues/services/venues-service";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getSiteUrl } from "@/lib/seo";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const siteUrl = getSiteUrl();
+  const publicEvents = await getPublishedAgenda();
   const staticRoutes: MetadataRoute.Sitemap = [
     {
       url: `${siteUrl}/`,

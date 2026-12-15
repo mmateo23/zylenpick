@@ -82,7 +82,7 @@ export function PickyaloHome({ cities, citySlug, cityName, items, today, mapboxA
         </Link>
         <div className={styles.headerActions}>
         <button ref={cityButton} className={styles.locality} onClick={() => setCityOpen(true)} aria-haspopup="dialog" disabled={pending}>
-          <MapPin size={16} aria-hidden="true" /><span>{shortCityName}</span><ChevronDown size={14} aria-hidden="true" />
+          <MapPin size={16} aria-hidden="true" /><span>{cityName}</span><ChevronDown size={14} aria-hidden="true" />
         </button>
         <button className={patterns.iconButton} type="button" aria-label="Modo granate" aria-pressed={themeReady && resolvedTheme === "dark"} onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}>
           <Moon className={styles.logoLight} size={19} aria-hidden="true" /><Sun className={styles.logoDark} size={19} aria-hidden="true" />
@@ -95,7 +95,7 @@ export function PickyaloHome({ cities, citySlug, cityName, items, today, mapboxA
       <main id="home-content" tabIndex={-1}>
         <HomeOrbit images={entryImages} cityName={shortCityName} onNavigate={remember} onSceneChange={setOrbitScene} />
 
-        <HomeEcosystem items={items} cityName={shortCityName} today={today} mapSpots={mapSpots}
+        <HomeEcosystem items={items} cityName={cityName} today={today} mapSpots={mapSpots}
           streetImage={streetImage} archive={archive} mapboxAccessToken={mapboxAccessToken} onNavigate={remember} />
       </main>
 

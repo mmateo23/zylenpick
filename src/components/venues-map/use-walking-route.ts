@@ -82,23 +82,24 @@ export function useWalkingRoute(
     const map = mapRef.current;
     if (!map || !ready || !route) return;
     const geometry: GeoJSON.LineString = { type: "LineString", coordinates: route.coordinates };
+    const isCurrentMap = () => mapRef.current === map;
     // Keep the pedestrian geometry separate from the bus overlay and POI markers.
     function draw() {
-      if (!map || map.getSource(sourceId)) return;
-      const style = map.getStyle();
-      if (!style?.layers) return;
-      map.addSource(sourceId, { type: "geojson", data: geometry });
-      const before = style.layers.find(layer => layer.type === "symbol")?.id;
-      map.addLayer({ id: casingId, type: "line", source: sourceId,
+      if (!map || !isCurrentMap() || !map.getStyle()) return;
+      if (!map.getSource(sourceId)) map.addSource(sourceId, { type: "geojson", data: geometry });
+      // Draw over the base style, including street casings, buildings and satellite imagery.
+      if (!map.getLayer(casingId)) map.addLayer({ id: casingId, type: "line", source: sourceId,
         layout: { "line-cap": "round", "line-join": "round" },
-        paint: { "line-width": 9, "line-color": "#24110e" } }, before);
-      map.addLayer({ id: sourceId, type: "line", source: sourceId,
+        paint: { "line-width": 11, "line-color": "#fff7e8", "line-emissive-strength": 1 } });
+      if (!map.getLayer(sourceId)) map.addLayer({ id: sourceId, type: "line", source: sourceId,
         layout: { "line-cap": "round", "line-join": "round" },
-        paint: { "line-width": 5, "line-color": night ? "#ffe0a3" : "#ffd17c" } }, before);
+        paint: { "line-width": 7, "line-color": night ? "#5f1429" : "#741314", "line-emissive-strength": 1 } });
     }
     draw();
     map.on("style.load", draw);
     return () => {
+      // The map's own cleanup may already have removed the style.
+      if (!isCurrentMap()) return;
       map.off("style.load", draw);
       if (!map.getStyle()) return;
       if (map.getLayer(sourceId)) map.removeLayer(sourceId);
@@ -121,7 +122,7 @@ export function useWalkingRoute(
     const compact = map.getContainer().clientHeight < 540;
     const horizontal = map.getContainer().clientWidth < 480 ? 30 : 60;
     map.fitBounds(bounds, { padding: { top: compact ? 55 : 105, bottom: compact ? 95 : 215, left: horizontal, right: horizontal },
-      maxZoom: 17, duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 650 });
+      maxZoom: 17, pitch: 0, duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 650 });
   }, [mapRef, ready, route]);
 
   return { state, start, calculate, cancel };

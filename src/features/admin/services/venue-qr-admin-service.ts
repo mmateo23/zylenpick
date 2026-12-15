@@ -1,5 +1,7 @@
 "use server";
 
+import { favoriteOrder } from "@/features/venues/commercial";
+
 import { randomUUID } from "node:crypto";
 
 import { revalidatePath } from "next/cache";
@@ -75,10 +77,7 @@ function getFeaturedPriority(item: {
   is_pickup_month_highlight: boolean;
   is_home_featured: boolean;
 }) {
-  if (item.is_featured) return 0;
-  if (item.is_pickup_month_highlight) return 1;
-  if (item.is_home_featured) return 2;
-  return 3;
+  return favoriteOrder(item.is_featured, item.is_pickup_month_highlight, item.is_home_featured);
 }
 
 function validateImageUrl(value: string) {
@@ -246,6 +245,7 @@ export async function getAdminVenueQrSettings(
     )
     .eq("venue_id", venueId)
     .eq("is_available", true)
+    .eq("capture_status", "complete")
     .order("sort_order", { ascending: true })
     .order("name", { ascending: true });
 

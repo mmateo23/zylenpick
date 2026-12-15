@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { cityDisplayName } from "@/features/cities/identity";
 
 import { getVenueOpeningStatus, normalizeOpeningHours } from "@/features/venues/opening-hours";
 import { normalizePriceDisplayMode } from "@/features/pricing/price-display";
@@ -291,7 +292,7 @@ export async function getCityBySlug(
     return {
       id: fallbackData.id,
       slug: fallbackData.slug,
-      name: fallbackData.name,
+      name: cityDisplayName(fallbackData.slug, fallbackData.name),
       region: fallbackData.region,
       heroImageUrl: fallbackData.hero_image_url,
       heroVideoUrl: null,
@@ -309,7 +310,7 @@ export async function getCityBySlug(
   return {
     id: data.id,
     slug: data.slug,
-    name: data.name,
+    name: cityDisplayName(data.slug, data.name),
     region: data.region,
     heroImageUrl: data.hero_image_url,
     heroVideoUrl: data.hero_video_url ?? null,
@@ -389,7 +390,7 @@ export async function getVenueDetails(
     )
     .eq("slug", venueSlug)
     .eq("is_active", true)
-    .eq("is_published", true);
+    .eq("is_published", true).eq("capture_status", "complete").eq("cities.is_active", true);
 
   if (citySlug) {
     venueQuery = venueQuery.eq("cities.slug", citySlug);
@@ -410,7 +411,7 @@ export async function getVenueDetails(
       )
       .eq("slug", venueSlug)
       .eq("is_active", true)
-      .eq("is_published", true);
+      .eq("is_published", true).eq("capture_status", "complete").eq("cities.is_active", true);
 
     if (citySlug) {
       fallbackVenueQuery = fallbackVenueQuery.eq("cities.slug", citySlug);
@@ -433,7 +434,7 @@ export async function getVenueDetails(
         "id, name, description, price_amount, price_display_mode, price_display_text, currency, image_url, gallery_image_urls, allergens, category_name, is_featured, is_home_featured, is_pickup_month_highlight",
       )
       .eq("venue_id", fallbackVenue.id)
-      .eq("is_available", true)
+      .eq("is_available", true).eq("capture_status", "complete")
       .order("sort_order", { ascending: true })
       .order("name", { ascending: true });
 
@@ -450,7 +451,7 @@ export async function getVenueDetails(
           "id, name, description, price_amount, currency, image_url, category_name, is_featured, is_pickup_month_highlight",
         )
         .eq("venue_id", fallbackVenue.id)
-        .eq("is_available", true)
+        .eq("is_available", true).eq("capture_status", "complete")
         .order("sort_order", { ascending: true })
         .order("name", { ascending: true });
 
@@ -494,7 +495,7 @@ export async function getVenueDetails(
     isOpenNow: openingStatus.isOpenNow,
         city: {
           slug: fallbackVenue.cities.slug,
-          name: fallbackVenue.cities.name,
+          name: cityDisplayName(fallbackVenue.cities.slug, fallbackVenue.cities.name),
         },
         menuItems: fallbackMenuItems.map((item) =>
           mapVenueMenuItem({
@@ -546,7 +547,7 @@ export async function getVenueDetails(
     isOpenNow: openingStatus.isOpenNow,
       city: {
         slug: fallbackVenue.cities.slug,
-        name: fallbackVenue.cities.name,
+        name: cityDisplayName(fallbackVenue.cities.slug, fallbackVenue.cities.name),
       },
         menuItems: menuItems.map((item) =>
           mapVenueMenuItem(item, fallbackVenue.subscription_active),
@@ -568,7 +569,7 @@ export async function getVenueDetails(
       "id, name, description, price_amount, price_display_mode, price_display_text, currency, image_url, gallery_image_urls, allergens, category_name, is_featured, is_home_featured, is_pickup_month_highlight",
     )
     .eq("venue_id", venue.id)
-    .eq("is_available", true)
+    .eq("is_available", true).eq("capture_status", "complete")
     .order("sort_order", { ascending: true })
     .order("name", { ascending: true });
 
@@ -585,7 +586,7 @@ export async function getVenueDetails(
         "id, name, description, price_amount, currency, image_url, category_name, is_featured, is_pickup_month_highlight",
       )
       .eq("venue_id", venue.id)
-      .eq("is_available", true)
+      .eq("is_available", true).eq("capture_status", "complete")
       .order("sort_order", { ascending: true })
       .order("name", { ascending: true });
 
@@ -636,7 +637,7 @@ export async function getVenueDetails(
     isOpenNow: openingStatus.isOpenNow,
       city: {
         slug: venue.cities.slug,
-        name: venue.cities.name,
+        name: cityDisplayName(venue.cities.slug, venue.cities.name),
       },
       menuItems: fallbackMenuItems.map((item) =>
         mapVenueMenuItem({
@@ -695,7 +696,7 @@ export async function getVenueDetails(
     isOpenNow: openingStatus.isOpenNow,
     city: {
       slug: venue.cities.slug,
-      name: venue.cities.name,
+      name: cityDisplayName(venue.cities.slug, venue.cities.name),
     },
     menuItems: menuItems.map((item) =>
       mapVenueMenuItem(item, venue.subscription_active),

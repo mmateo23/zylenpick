@@ -6,9 +6,37 @@ export type Json =
   | { [key: string]: Json | undefined }
   | Json[];
 
+type AgendaEventRow = {
+  id: string;
+  city_id: string;
+  slug: string;
+  scout_ids: string[];
+  scout_identity: string | null;
+  scout_fingerprint: string;
+  scout_revision_at: string;
+  scout_generated_at: string;
+  scout_window: Json;
+  scout_record: Json;
+  state: "pending" | "approved" | "published" | "discarded";
+  revision: number;
+  editorial_draft: Json | null;
+  review_note: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  published_content: Json | null;
+  published_at: string | null;
+  public_ends_on: string | null;
+};
+
 export type Database = {
   public: {
     Tables: {
+      agenda_events: {
+        Row: AgendaEventRow;
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       cities: {
         Row: {
           id: string;
@@ -1308,11 +1336,28 @@ export type Database = {
     };
     Views: Record<string, never>;
     Functions: {
+      import_scout_agenda: {
+        Args: { p_city_slug: string; p_revision_at: string; p_generated_at: string; p_window: Json; p_rows: Json };
+        Returns: Json;
+      };
+      review_scout_agenda: {
+        Args: { p_id: string; p_revision: number; p_actor: string; p_action: string; p_draft?: Json; p_note?: string };
+        Returns: boolean;
+      };
       manage_venue_card: {
         Args: { p_actor_id: string; p_venue_id: string; p_operation: string; p_payload: Json };
         Returns: Json;
       };
       read_venue_card: { Args: { p_card_id: string }; Returns: Json };
+      read_city_wallet_pass: { Args: { p_pass_id: string }; Returns: Json };
+      manage_business_catalogue: {
+        Args: { p_actor_id: string; p_venue_id: string; p_change: Json };
+        Returns: Json;
+      };
+      write_city_wallet_pass: {
+        Args: { p_city_id: string; p_revision: string; p_headline: string; p_color: string; p_active: boolean };
+        Returns: Json;
+      };
       sync_venue_card_google: {
         Args: { p_card_id: string; p_lease: string; p_operation: string; p_revision: string | null };
         Returns: Json;

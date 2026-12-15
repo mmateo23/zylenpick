@@ -21,6 +21,8 @@ export type PickyaCard = CardSettings & {
   organization: string;
   revision: string;
   updatedAt: string;
+  walletLogo?: string | null;
+  walletImage?: string | null;
 };
 export type CardPanelData = {
   card: PickyaCard | null;

@@ -15,13 +15,13 @@ export function MerchantMark({ name, logo }: { name: string; logo?: string | nul
   );
 }
 
-export function CommercialPhoto({ src, priority = false, onFailure }: {
-  src: string; priority?: boolean; onFailure?: (src: string) => void;
+export function CommercialPhoto({ src, alt = "", priority = false, onFailure }: {
+  src: string; alt?: string; priority?: boolean; onFailure?: (src: string) => void;
 }) {
   const [failed, setFailed] = useState("");
   if (failed === src) return null;
   // These are already published assets, including merchants' external CDN images.
   // eslint-disable-next-line @next/next/no-img-element
-  return <img className={styles.photo} alt="" src={src} loading={priority ? "eager" : "lazy"}
+  return <img className={styles.photo} alt={alt} src={src} loading={priority ? "eager" : "lazy"}
     decoding="async" onError={() => { setFailed(src); onFailure?.(src); }} />;
 }

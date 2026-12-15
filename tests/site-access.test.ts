@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { ACCESS_COOKIE, ACCESS_DURATION, createAccessTicket, hasSiteAccess, safeAccessDestination } from "../src/lib/site-access";
-import { middleware } from "../src/middleware";
+import { proxy as middleware } from "../src/proxy";
 import { POST } from "../src/app/api/site-access/route";
 
 describe("shared invitation gate", () => {
@@ -14,12 +14,26 @@ describe("shared invitation gate", () => {
     expect(await hasSiteAccess(ticket, now + (ACCESS_DURATION + 1) * 1000)).toBe(false);
   });
   it("blocks direct pages and data without a valid invitation", async () => {
-    for (const path of ["/", "/platos", "/mapa", "/panel", "/manage/private", "/urbanos-talavera.json"]) {
+    for (const path of ["/", "/platos", "/mapa", "/panel", "/q/ejemplo", "/screen", "/panel-comercio", "/manage/private", "/urbanos-talavera.json"]) {
       const response = await middleware(new NextRequest(`http://localhost:3000${path}`));
       expect(response.status).toBe(307);
       expect(new URL(response.headers.get("location")!).pathname).toBe("/entrada");
     }
     expect((await middleware(new NextRequest("http://localhost:3000/api/transit/route"))).status).toBe(401);
+    expect((await middleware(new NextRequest("http://localhost:3000/api/screen/device"))).status).toBe(401);
+  });
+  it("keeps Wallet issue routes behind the gate in demo mode", async () => {
+    vi.stubEnv("PICKYALO_ACCESS_GATE", "true");
+    vi.stubEnv("PICKYA_CARD_ENABLE_PUBLIC", "true");
+    vi.stubEnv("PICKYA_WALLET_MODE", "demo");
+    try {
+      const url = "http://localhost:3000/api/card/issue/00000000-0000-4000-8000-000000000001/apple";
+      expect((await middleware(new NextRequest(url))).status).toBe(401);
+      vi.stubEnv("PICKYA_WALLET_MODE", "live");
+      expect((await middleware(new NextRequest(url))).status).toBe(200);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
   it("allows entry and resumes the original destination after unlocking", async () => {
     expect((await middleware(new NextRequest("http://localhost:3000/entrada"))).status).toBe(200);

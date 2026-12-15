@@ -1,6 +1,6 @@
 import type { Map as MapboxMap, Marker, GeoJSONSource, MapMouseEvent } from "mapbox-gl";
 import type { PublicMapPlace } from "@/features/map-places/types";
-import { hideLandmark, refreshLandmarkMarkers } from "./landmark-marker";
+import { getLandmarkImage, refreshLandmarkMarkers } from "./landmark-marker";
 
 export function frameUrbanPlace(map: MapboxMap, place: PublicMapPlace, perspective: boolean) {
   const mobile = map.getContainer().clientWidth < 720;
@@ -69,7 +69,7 @@ const circles = sourceId+"-clusters";
 const counts = sourceId+"-counts";
 
 // The worker clusters the published coordinates. Only visible singletons need DOM symbols.
-export function mountUrbanPlaces(map: MapboxMap, createMarker: (place: PublicMapPlace) => Marker, dispose: (marker: Marker) => void) {
+export function mountUrbanPlaces(map: MapboxMap, createMarker: (place: PublicMapPlace) => Marker, dispose: (marker: Marker) => void, pick: (place: PublicMapPlace) => void) {
   const data = (places: PublicMapPlace[]) => ({
     type:"FeatureCollection" as const,
     features:places.map(p=>({type:"Feature" as const,properties:{id:p.id},geometry:{type:"Point" as const,coordinates:[p.longitude,p.latitude]}})),
@@ -77,6 +77,71 @@ export function mountUrbanPlaces(map: MapboxMap, createMarker: (place: PublicMap
   let byId = new Map<string,PublicMapPlace>();
   const markers = new Map<string,Marker>();
   let selected: string | undefined;
+  const separated = new Set<string>();
+
+  function collapse() {
+    for (const id of Array.from(separated)) {
+      const marker = markers.get(id);
+      if (!marker) continue;
+      marker.setOffset([0, 0]);
+      const el = marker.getElement();
+      delete el.dataset.separated;
+      el.querySelector(".urban-spider-leg")?.remove();
+    }
+    separated.clear();
+  }
+
+  function activate(id: string) {
+    const place = byId.get(id);
+    if (!place) return;
+    if (separated.has(id)) { pick(place); return; }
+    const origin = map.project([place.longitude, place.latitude]);
+    const neighbors = Array.from(markers.keys()).filter(key => {
+      const other = byId.get(key);
+      if (!other) return false;
+      const point = map.project([other.longitude, other.latitude]);
+      return Math.hypot(point.x - origin.x, point.y - origin.y) < 38;
+    });
+    collapse();
+    if (neighbors.length < 2) { pick(place); return; }
+
+    const radius = Math.max(48, neighbors.length * 52 / (2 * Math.PI));
+    const canvas = map.getCanvas();
+    const centerX = Math.max(radius + 23, Math.min(canvas.clientWidth - radius - 23, origin.x));
+    const centerY = Math.max(radius + 23, Math.min(canvas.clientHeight - radius - 23, origin.y));
+    neighbors.forEach((key, index) => {
+      const marker = markers.get(key)!;
+      const other = byId.get(key)!;
+      const point = map.project([other.longitude, other.latitude]);
+      const angle = 2 * Math.PI * index / neighbors.length;
+      const dx = centerX + radius * Math.cos(angle) - point.x;
+      const dy = centerY + radius * Math.sin(angle) - point.y;
+      marker.setOffset([dx, dy]);
+      const el = marker.getElement();
+      el.dataset.separated = "true";
+      const leg = document.createElement("span");
+      leg.className = "urban-spider-leg";
+      leg.setAttribute("aria-hidden", "true");
+      leg.style.width = Math.hypot(dx, dy) + "px";
+      leg.style.rotate = Math.atan2(-dy, -dx) + "rad";
+      el.prepend(leg);
+      separated.add(key);
+    });
+  }
+
+  function hit(event: MapMouseEvent) {
+    const canvas = map.getCanvas().getBoundingClientRect();
+    const candidates = Array.from(markers).reverse().sort(([a], [b]) =>
+      Number(byId.get(b)?.geometryType === "point") - Number(byId.get(a)?.geometryType === "point"));
+    for (const [id, marker] of candidates) {
+      const box = marker.getElement().getBoundingClientRect();
+      if (event.point.x < box.left - canvas.left - 4 || event.point.x > box.right - canvas.left + 4 ||
+          event.point.y < box.top - canvas.top - 4 || event.point.y > box.bottom - canvas.top + 4) continue;
+      activate(id);
+      return true;
+    }
+    return false;
+  }
   map.addSource(sourceId,{type:"geojson",data:data([]),cluster:true,clusterMaxZoom:14,clusterRadius:40});
   map.addLayer({id:circles,source:sourceId,type:"circle",filter:["has","point_count"],paint:{
     "circle-radius":["step",["get","point_count"],14,6,17],"circle-color":"#641d30","circle-stroke-width":2,"circle-stroke-color":"#ffdfae"
@@ -84,15 +149,13 @@ export function mountUrbanPlaces(map: MapboxMap, createMarker: (place: PublicMap
   map.addLayer({id:counts,source:sourceId,type:"symbol",filter:["has","point_count"],layout:{
     "text-field":["get","point_count_abbreviated"],"text-size":13,"text-allow-overlap":true,
   },paint:{"text-color":"#fff4d9"}});
-  function updateLandmarks() {
+  function updateLandmark() {
     refreshLandmarkMarkers(map, Array.from(markers).flatMap(([id, marker]) => {
       const place = byId.get(id);
       return place ? [{ marker, place }] : [];
     }), selected);
   }
-  function hideLandmarks() {
-    for (const marker of Array.from(markers.values())) hideLandmark(marker);
-  }
+
   function refresh() {
     if (!map.getSource(sourceId) || !map.isSourceLoaded(sourceId)) return;
     const seen = new Set<string>();
@@ -102,21 +165,27 @@ export function mountUrbanPlaces(map: MapboxMap, createMarker: (place: PublicMap
       const place = byId.get(id);
       if (!place || seen.has(id) || !bounds?.contains([place.longitude,place.latitude])) continue;
       seen.add(id);
-      const marker = markers.get(id) ?? createMarker(place);
+      const existing = markers.get(id);
+      const marker = existing ?? createMarker(place);
+      if (!existing) marker.getElement().onclick = event => {
+        event.stopPropagation();
+        activate(id);
+      };
       markers.set(id,marker);
       const el = marker.getElement();
       el.classList.toggle("is-active",id===selected);
       const detailed = map.getZoom() >= 16;
       el.dataset.detail = detailed ? "photo" : "symbol";
-      if (detailed && place.coverImageUrl) {
-        const image = el.querySelector("img");
+      if (detailed && place.coverImageUrl && (!getLandmarkImage(place) || el.dataset.landmarkFailed)) {
+        const image = el.querySelector<HTMLImageElement>(".pickyalo-map-marker-photo img");
         if (image && !image.hasAttribute("src")) image.src = place.coverImageUrl;
       }
     }
     for (const [id,marker] of Array.from(markers)) if (!seen.has(id)) { dispose(marker); markers.delete(id); }
-    updateLandmarks();
+    updateLandmark();
   }
   function expand(event: MapMouseEvent) {
+    if (event.defaultPrevented) return;
     const hit = map.queryRenderedFeatures(event.point,{layers:[circles]})[0];
     if (!hit || hit.geometry.type!=="Point") return;
     const center = hit.geometry.coordinates as [number,number];
@@ -126,15 +195,27 @@ export function mountUrbanPlaces(map: MapboxMap, createMarker: (place: PublicMap
   }
   const pointer = () => {map.getCanvas().style.cursor="pointer";};
   const reset = () => {map.getCanvas().style.cursor="";};
-  map.on("click",circles,expand).on("mouseenter",circles,pointer).on("mouseleave",circles,reset).on("idle",refresh).on("moveend",refresh).on("movestart",hideLandmarks);
+  map.on("click",circles,expand).on("mouseenter",circles,pointer).on("mouseleave",circles,reset).on("idle",refresh).on("moveend",refresh).on("movestart",collapse);
   return {
+    hit,
     update(places:PublicMapPlace[]) {
+      collapse();
       byId = new Map(places.map(p=>[p.id,p]));
       map.getSource<GeoJSONSource>(sourceId)?.setData(data(places));
     },
-    select(id?: string) { selected=id; for(const [key,marker] of Array.from(markers)) marker.getElement().classList.toggle("is-active",key===id); updateLandmarks(); },
+    select(id?: string) {
+      selected = id;
+      for (const [key, marker] of Array.from(markers)) {
+        const active = key === id;
+        marker.getElement().classList.toggle("is-active", active);
+
+      }
+      updateLandmark();
+    },
     destroy() {
-      map.off("click",circles,expand).off("mouseenter",circles,pointer).off("mouseleave",circles,reset).off("idle",refresh).off("moveend",refresh).off("movestart",hideLandmarks);
+      map.off("movestart",collapse);
+      collapse();
+      map.off("click",circles,expand).off("mouseenter",circles,pointer).off("mouseleave",circles,reset).off("idle",refresh).off("moveend",refresh);
       for(const marker of Array.from(markers.values())) dispose(marker);
       if(map.getLayer(counts)) map.removeLayer(counts);
       if(map.getLayer(circles)) map.removeLayer(circles);

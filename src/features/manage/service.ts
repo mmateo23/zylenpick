@@ -2,6 +2,7 @@ import "server-only";
 
 import { unstable_noStore as noStore } from "next/cache";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { cityDisplayName } from "@/features/cities/identity";
 import { getVenueOpeningStatus, normalizeOpeningHours } from "@/features/venues/opening-hours";
 import type { Json } from "@/types/database";
 import type { ManagedVenue } from "./types";
@@ -10,7 +11,8 @@ import { MANAGE_TOKEN_PATTERN } from "./validation";
 export function mapManagedVenue(data: Json): ManagedVenue {
   const venue = data as unknown as ManagedVenue;
   const openingHours = normalizeOpeningHours(venue.openingHours);
-  return { ...venue, openingHours, isOpenNow: getVenueOpeningStatus(openingHours, venue.manualOpenStatus).isOpenNow };
+  return { ...venue, cityName: venue.cityName && cityDisplayName(venue.citySlug, venue.cityName),
+    openingHours, isOpenNow: getVenueOpeningStatus(openingHours, venue.manualOpenStatus).isOpenNow };
 }
 
 export async function readManagedVenue(token: string): Promise<ManagedVenue | null> {

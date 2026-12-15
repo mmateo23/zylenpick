@@ -24,15 +24,16 @@ function SelectionLink({ item, href, lead = false }: { item: Product; href: stri
   );
 }
 
-export function SharedCard({ card, catalog, children }: {
-  card: PickyaCard; catalog: CardCatalogue; children?: ReactNode;
+export function SharedCard({ card, catalog, children, preview = false }: {
+  preview?: boolean; card: PickyaCard; catalog: CardCatalogue; children?: ReactNode;
 }) {
   const { organization, displayName, phone, headline } = card;
   const [lead, ...others] = catalog?.products ?? [];
   const cover = catalog?.cover !== lead?.photo ? catalog?.cover : null;
   const internal = catalog && new URL(card.destination).pathname === catalog.href;
+  const Root = preview ? "div" : "main";
   return (
-    <main className={styles.page} style={{ "--merchant": card.color } as CSSProperties}>
+    <Root className={preview ? styles.mini + " " + styles.page : styles.page} style={{ "--merchant": card.color } as CSSProperties}>
       <BentoGrid className={styles.layout} data-catalog={!!lead}>
         <div className={styles.profile}>
           <header className={styles.pass}>
@@ -42,7 +43,7 @@ export function SharedCard({ card, catalog, children }: {
               <MerchantMark name={organization} logo={catalog?.logo} />
               {catalog && <span>{catalog.city}</span>}
             </div>
-            <h1>{organization}</h1>
+            {preview ? <p className={styles.name}>{organization}</p> : <h1>{organization}</h1>}
             {displayName !== organization && <strong>{displayName}</strong>}
             {headline && <p>{headline}</p>}
             {catalog?.address && <a className={styles.address}
@@ -60,7 +61,7 @@ export function SharedCard({ card, catalog, children }: {
           </header>
           {children}
         </div>
-        {lead && catalog && <section className={styles.collection} aria-labelledby="selection">
+        {!preview && lead && catalog && <section className={styles.collection} aria-labelledby="selection">
           <div className={styles.heading}>
             <h2 id="selection">La <em>selección</em></h2>
             <a href={`${catalog.href}#seleccion`}>Ver catálogo <ArrowUpRight size={16} aria-hidden /></a>
@@ -71,6 +72,6 @@ export function SharedCard({ card, catalog, children }: {
           </div>}
         </section>}
       </BentoGrid>
-    </main>
+    </Root>
   );
 }

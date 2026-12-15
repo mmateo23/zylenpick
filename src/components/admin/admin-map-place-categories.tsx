@@ -1,10 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Plus, Search } from "lucide-react";
+import { useState } from "react";
+import { ArrowUpRight, Plus } from "lucide-react";
 
 import type { MapPlaceCategoryDefinition } from "@/features/map-places/categories";
 import { MapPlaceIcon, mapPlaceIconOptions } from "@/features/map-places/icons";
+import { resolveMapPlaceIconName } from "@/features/map-places/icon-name";
 
 type Props = {
   categories: MapPlaceCategoryDefinition[];
@@ -23,12 +24,7 @@ export function AdminMapPlaceCategories({ categories, action }: Props) {
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [iconName, setIconName] = useState("MapPin");
-  const [search, setSearch] = useState("");
-
-  const filteredIcons = useMemo(
-    () => mapPlaceIconOptions.filter((icon) => icon.toLowerCase().includes(search.toLowerCase())),
-    [search],
-  );
+  const resolvedIcon = resolveMapPlaceIconName(iconName);
 
   function openCategory(category?: MapPlaceCategoryDefinition) {
     setEditing(category ?? null);
@@ -36,7 +32,6 @@ export function AdminMapPlaceCategories({ categories, action }: Props) {
     setName(category?.label ?? "");
     setSlug(category?.value ?? "");
     setIconName(category?.iconName ?? "MapPin");
-    setSearch("");
   }
 
   const formOpen = creating || editing;
@@ -65,21 +60,30 @@ export function AdminMapPlaceCategories({ categories, action }: Props) {
       </section>
 
       {formOpen ? (
-        <form action={action} className="h-fit rounded-2xl border border-[#741314]/12 bg-[#FFF7E8] p-5 xl:sticky xl:top-5">
+        <form key={editing?.value ?? "new"} action={action} className="h-fit rounded-2xl border border-[#741314]/12 bg-[#FFF7E8] p-5 xl:sticky xl:top-5">
           <input type="hidden" name="originalSlug" value={editing?.value ?? ""} />
-          <input type="hidden" name="iconName" value={iconName} />
-          <div className="flex items-center gap-3"><span className="grid h-12 w-12 place-items-center rounded-xl bg-[#741314] text-[#FFF7E8]"><MapPlaceIcon name={iconName} className="h-6 w-6" /></span><div><h2 className="font-semibold text-[#381932]">{editing ? "Editar categoría" : "Nueva categoría"}</h2><p className="text-xs text-[#381932]/55">Icono seleccionado: {iconName}</p></div></div>
+          <div className="flex items-center gap-3"><span className="grid h-12 w-12 place-items-center rounded-xl bg-[#741314] text-[#FFF7E8]" aria-hidden="true">{resolvedIcon && <MapPlaceIcon name={resolvedIcon} className="h-6 w-6" />}</span><div><h2 className="font-semibold text-[#381932]">{editing ? "Editar categoría" : "Nueva categoría"}</h2><p className="text-xs text-[#381932]/70">{resolvedIcon || "Vista previa del icono"}</p></div></div>
           <label className="mt-5 block text-sm font-semibold text-[#381932]">Nombre<input name="name" value={name} onChange={(event) => { setName(event.target.value); if (!editing) setSlug(slugify(event.target.value)); }} required maxLength={80} className={fieldClass} /></label>
           <label className="mt-4 block text-sm font-semibold text-[#381932]">Slug<input name="slug" value={slug} onChange={(event) => setSlug(slugify(event.target.value))} required className={fieldClass} /></label>
           <label className="mt-4 block text-sm font-semibold text-[#381932]">Orden<input name="sortOrder" type="number" defaultValue={editing?.sortOrder ?? 100} className={fieldClass} /></label>
           <label className="mt-4 flex items-center gap-3 rounded-xl border border-[#741314]/12 bg-white px-4 py-3 text-sm font-semibold text-[#381932]"><input name="isActive" type="checkbox" defaultChecked={editing?.isActive ?? true} className="h-4 w-4 accent-[#741314]" /> Activa</label>
           <div className="mt-5 border-t border-[#741314]/10 pt-5">
-            <label className="relative block"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#741314]/50" aria-hidden="true" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar icono" className="w-full rounded-xl border border-[#741314]/16 bg-white py-3 pl-10 pr-3 text-sm text-[#381932] outline-none focus:border-[#741314]" /></label>
-            <div className="mt-3 grid max-h-64 grid-cols-3 gap-2 overflow-y-auto" aria-label="Iconos Lucide disponibles">
-              {filteredIcons.map((icon) => <button key={icon} type="button" onClick={() => setIconName(icon)} title={icon} aria-pressed={iconName === icon} className={`flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border p-2 text-[10px] ${iconName === icon ? "border-[#741314] bg-[#741314] text-[#FFF7E8]" : "border-[#741314]/12 bg-white text-[#381932]"}`}><MapPlaceIcon name={icon} className="h-5 w-5" /><span className="w-full truncate text-center">{icon}</span></button>)}
-            </div>
+            <label className="block text-sm font-semibold text-[#381932]">Icono de Lucide
+              <input name="iconName" value={iconName} onChange={event => setIconName(event.target.value)}
+                placeholder="Ej. tree-pine" autoCapitalize="none" spellCheck={false} required maxLength={200}
+                aria-describedby="map-icon-help" aria-invalid={Boolean(iconName) && !resolvedIcon} className={fieldClass} />
+            </label>
+            <p id="map-icon-help" className="mt-2 text-xs text-[#381932]/75">Pega el nombre del icono o el enlace de su página.</p>
+            {Boolean(iconName) && !resolvedIcon && <p role="status" className="mt-2 text-xs font-semibold text-[#741314]">No encontramos ese icono. Comprueba el nombre en Lucide.</p>}
+            <a href="https://lucide.dev/icons/" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[#741314] underline underline-offset-4">Abrir catálogo de Lucide <ArrowUpRight size={16} aria-hidden /></a>
+            <details className="text-sm text-[#381932]">
+              <summary className="min-h-11 cursor-pointer content-center font-semibold">Iconos habituales</summary>
+              <div className="mt-2 grid max-h-64 grid-cols-3 gap-2 overflow-y-auto">
+                {mapPlaceIconOptions.map((icon) => <button key={icon} type="button" onClick={() => setIconName(icon)} title={icon} aria-pressed={resolvedIcon === resolveMapPlaceIconName(icon)} className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border border-[#741314]/12 bg-white p-2 text-xs text-[#381932] aria-pressed:border-[#741314] aria-pressed:bg-[#741314] aria-pressed:text-[#FFF7E8]"><MapPlaceIcon name={icon} className="h-5 w-5" /><span className="w-full truncate text-center">{icon}</span></button>)}
+              </div>
+            </details>
           </div>
-          <div className="mt-5 grid grid-cols-2 gap-2"><button type="button" onClick={() => { setCreating(false); setEditing(null); }} className="rounded-full border border-[#741314]/18 px-4 py-3 text-sm font-bold text-[#741314]">Cancelar</button><button type="submit" className="rounded-full bg-[#741314] px-4 py-3 text-sm font-bold text-[#FFF7E8]">Guardar</button></div>
+          <div className="mt-5 grid grid-cols-2 gap-2"><button type="button" onClick={() => { setCreating(false); setEditing(null); }} className="rounded-full border border-[#741314]/18 px-4 py-3 text-sm font-bold text-[#741314]">Cancelar</button><button type="submit" disabled={!resolvedIcon} className="rounded-full bg-[#741314] px-4 py-3 text-sm font-bold text-[#FFF7E8] disabled:opacity-50">Guardar</button></div>
         </form>
       ) : <aside className="h-fit rounded-2xl border border-dashed border-[#741314]/20 bg-[#FFF7E8]/60 p-6 text-sm leading-6 text-[#381932]/58">Selecciona una categoría para editarla o crea una nueva.</aside>}
     </div>
