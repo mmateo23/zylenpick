@@ -1,0 +1,92 @@
+name: Scout Agenda isolated release verification
+on:
+  push:
+    branches:
+      - codex/scout-agenda-db-check
+
+permissions:
+  contents: read
+
+jobs:
+  scout-agenda:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Validate migration and permissions on temporary Supabase
+        shell: bash
+        env:
+          SUPABASE_EXPERIMENTAL_STACK: "1"
+          SUPABASE_TELEMETRY_DISABLED: "1"
+        run: |
+          set -euo pipefail
+          repo="$PWD"
+          lab="$(mktemp -d)"
+          cd "$lab"
+          archive=supabase_3.6.0_linux_amd64.tar.gz
+          curl -fsSLo "$archive" "https://github.com/supabase/cli/releases/download/v3.6.0/$archive"
+          echo "cbba6a39960ff3b4ca8c8052c0ae41dd150d15f0fa50fe1d86e29e2e96890327  $archive" | sha256sum --check
+          tar -xf "$archive" supabase
+          export PATH="$lab:$PATH"
+          trap 'supabase stop >/dev/null 2>&1 || true' EXIT
+          supabase start --runtime native --preparation on-demand > "$lab/start.log" 2>&1 || {
+            grep -iE 'error|failed|unsupported|permission|forbidden' "$lab/start.log" | sed -E 's#postgres(ql)?://[^[:space:]]+#[redacted]#g' | head -15
+            exit 1
+          }
+          supabase status --env > "$lab/status.env"
+          chmod 600 "$lab/status.env"
+          set -a
+          . "$lab/status.env"
+          set +a
+          python3 - <<'PY'
+          import os
+          from urllib.parse import urlparse
+          for name in ('DB_URL','API_URL'):
+              assert urlparse(os.environ[name]).hostname in ('localhost','127.0.0.1','::1'), f'{name} is not loopback'
+          PY
+          command -v psql >/dev/null || { sudo apt-get -qq update && sudo apt-get -qq install -y postgresql-client; }
+          sql() { psql -X -v ON_ERROR_STOP=1 "$DB_URL" "$@"; }
+          sed '/^alter table public.venues/,$d' "$repo/supabase/migrations/20260307201000_cities_venues_menu.sql" | sql
+          sql -c 'grant select on public.cities to service_role'
+          sql -f "$repo/supabase/migrations/20261215213000_scout_agenda.sql"
+          sql -f "$repo/supabase/tests/scout_agenda.sql"
+          sql <<'SQL'
+          insert into public.cities(id,slug,name) values ('ba700000-0000-4000-8000-000000000001','agenda-ensayo','Agenda de ensayo');
+          insert into public.agenda_events(id,city_id,slug,scout_ids,scout_fingerprint,scout_revision_at,scout_generated_at,scout_window,scout_record,state,published_content,published_at,public_ends_on)
+          values
+            ('ba700000-0000-4000-8000-000000000003','ba700000-0000-4000-8000-000000000001','fixture-private',array['fixture-private'],repeat('a',64),now(),now(),'{}','{"notes":"privada"}','pending',null,null,null),
+            ('ba700000-0000-4000-8000-000000000004','ba700000-0000-4000-8000-000000000001','fixture-public',array['fixture-public'],repeat('b',64),now(),now(),'{}','{"notes":"privada"}','published','{"title":"Public fixture"}',now(),'2027-01-01');
+          notify pgrst, 'reload schema';
+          SQL
+          python3 - <<'PY'
+          import json, os, time, urllib.request, urllib.error
+          url=os.environ['API_URL']+'/rest/v1/'
+          key=os.environ.get('ANON_KEY') or os.environ['PUBLISHABLE_KEY']
+          service=os.environ['SERVICE_ROLE_KEY']
+          def request(path, data=None, token=key):
+              body=json.dumps(data).encode() if data is not None else None
+              headers={'apikey':token,'Content-Type':'application/json'}
+              if not token.startswith('sb_'):
+                  headers['Authorization']='Bearer '+token
+              try:
+                  with urllib.request.urlopen(urllib.request.Request(url+path, data=body,headers=headers),timeout=15) as result:
+                      return result.status,json.load(result)
+              except urllib.error.HTTPError as error:
+                  return error.code, json.load(error)
+          for tries in range(10):
+              status,rows=request('agenda_events?select=slug,published_content&order=slug')
+              if status == 200:
+                  break
+              time.sleep(2)
+          assert status==200, (status,rows.get('code') if isinstance(rows,dict) else None)
+          assert rows==[{'slug':'fixture-public','published_content':{'title':'Public fixture'}}], rows
+          status,error=request('agenda_events?select=scout_record')
+          assert status in (401,403) and error.get('code')=='42501', (status,error.get('code'))
+          status,error=request('rpc/review_scout_agenda',{'p_id':'ba700000-0000-4000-8000-000000000003','p_revision':1,'p_actor':'ba700000-0000-4000-8000-000000000002','p_action':'publish'})
+          assert status in (401,403,404), (status,error)
+          status,rows=request('agenda_events?select=slug,scout_record&order=slug',token=service)
+          assert status==200 and len(rows)==2, status
+          print('PostgREST: published projection only, private column and review RPC denied to anon, service role reads both.')
+          PY
