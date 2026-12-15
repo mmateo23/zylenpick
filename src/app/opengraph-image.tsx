@@ -1,18 +1,16 @@
 /* eslint-disable @next/next/no-img-element -- ImageResponse requires a plain image element. */
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { ImageResponse } from "next/og";
 
-import { getSiteUrl } from "@/lib/seo";
-
-export const runtime = "edge";
+export const runtime = "nodejs";
 export const alt = "Pickyalo: descubre productos y platos de locales cercanos";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-export default function OpenGraphImage() {
-  const logoUrl = new URL(
-    "/icons/pickyalo-icon-512.png",
-    getSiteUrl(),
-  ).toString();
+export default async function OpenGraphImage() {
+  const logo = await readFile(join(process.cwd(), "public", "icons", "pickyalo-icon-512.png"), "base64");
+  const logoUrl = "data:image/png;base64," + logo;
 
   return new ImageResponse(
     (
